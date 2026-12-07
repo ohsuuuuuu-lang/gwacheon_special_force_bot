@@ -1,0 +1,459 @@
+'use strict';
+/**
+ * 집계 · 메시지 로직 (구글 시트/텔레그램과 무관한 순수 함수)
+ * 날짜는 모두 'yyyy-MM-dd' 문자열, 시각은 'HH:mm' (한국시간) 으로 다룹니다.
+ */
+const TZ = 'Asia/Seoul';
+
+/** 한국시간 기준 포맷: 'date' → yyyy-MM-dd, 'hm' → HH:mm, 'full' → yyyy-MM-dd HH:mm:ss */
+function fmtKST(d, kind) {
+  const p = {};
+  new Intl.DateTimeFormat('en-CA', {
+    timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+  }).formatToParts(d).forEach(x => { p[x.type] = x.value; });
+  const date = p.year + '-' + p.month + '-' + p.day;
+  const hm = p.hour + ':' + p.minute;
+  return kind === 'date' ? date : kind === 'hm' ? hm : date + ' ' + hm + ':' + p.second;
+}
+
+const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+
+function esc_(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function dashLink_(ctx, params) {
+  const base = ctx.settings.DASHBOARD_URL;
+  if (!base) return '';
+  const q = Object.keys(params).map(k => k + '=' + encodeURIComponent(params[k])).join('&');
+  return base + (base.indexOf('?') >= 0 ? '&' : '?') + q;
+}
+
+/** 조별로 묶은 이름 목록: "• 1조: 이순영, 정효리" */
+function byGroupLines_(ctx, list, fmt) {
+  const lines = [];
+  ctx.groups.forEach(g => {
+    const xs = list.filter(x => x.group === g);
+    if (xs.length) lines.push('• ' + esc_(g) + ': ' + xs.map(x => esc_(fmt ? fmt(x) : x.name)).join(', '));
+  });
+  return lines.join('\n');
+}
+
+function msgMorning_(ctx, date) {
+  const s = ctx.settings;
+  return [
+    '📢 <b>' + labelDate_(date) + ' 특전대 활동보고</b>',
+    '',
+    '오늘 활동은 아래 링크로 보고해주세요.',
+    '⏰ 마감: <b>' + ctx.deadline + '</b>',
+    s.FORM_URL ? '👉 ' + s.FORM_URL : '',
+  ].join('\n').trim();
+}
+
+function msgRemind_(ctx, date) {
+  const home = computeHome_(ctx, date);
+  if (!home.notSubmitted.length) return '';
+  const left = minutes_(ctx.deadline) - minutes_(ctx.now.hm);
+  const leftTxt = left >= 60 ? Math.floor(left / 60) + '시간' + (left % 60 ? ' ' + (left % 60) + '분' : '') : left + '분';
+  return [
+    '⏰ <b>보고 마감 ' + (left > 0 ? leftTxt + ' 전' : '임박') + '</b> (' + labelDate_(date) + ', 마감 ' + ctx.deadline + ')',
+    '',
+    '아직 보고하지 않은 분 (' + home.notSubmitted.length + '명)',
+    byGroupLines_(ctx, home.notSubmitted),
+    '',
+    ctx.settings.FORM_URL ? '👉 ' + ctx.settings.FORM_URL : '',
+  ].join('\n').trim();
+}
+
+function msgDeadline_(ctx, date) {
+  const h = computeHome_(ctx, date);
+  const total = ctx.members.length;
+  const submitted = total - h.notSubmitted.length;
+  const lines = [
+    '🔔 <b>' + labelDate_(date) + ' 보고 마감</b>',
+    '',
+    '제출 ' + submitted + '/' + total + '명 · 총 ' + h.stats.total + '점 · 달성 ' + h.stats.achievers + '명',
+    '',
+  ];
+  if (h.notSubmitted.length) {
+    lines.push('❌ <b>미제출 (' + h.notSubmitted.length + '명)</b>', byGroupLines_(ctx, h.notSubmitted), '');
+  } else {
+    lines.push('✅ 전원 제출 완료!', '');
+  }
+  const under = h.underTarget.filter(x => x.submitted);
+  if (under.length) {
+    lines.push('⚠️ <b>미달성 (기준 ' + ctx.target + '점)</b>');
+    ctx.groups.forEach(g => under.filter(x => x.group === g).forEach(x => {
+      lines.push('• ' + esc_(x.name) + '(' + esc_(g) + ') ' + x.score + '점 — ' + countsText_(ctx, x.counts));
+    }));
+    lines.push('');
+  }
+  if (h.top3.length) {
+    lines.push('🏆 <b>오늘 TOP3</b>');
+    h.top3.forEach((x, i) => lines.push((i + 1) + '. ' + esc_(x.name) + ' ' + x.score + '점 — ' + countsText_(ctx, x.counts)));
+    lines.push('');
+  }
+  const link = dashLink_(ctx, { date: date });
+  if (link) lines.push('📊 대시보드: ' + link);
+  return lines.join('\n').trim();
+}
+
+/** 주간보고 대상 주의 금요일: 토·일·월에 보내면 지난주, 화~금이면 이번 주 */
+function weeklyTarget_(today) {
+  const w = dow_(today);
+  const fri = addDays_(weekStart_(today), 4);
+  return (w === 1) ? addDays_(fri, -7) : fri;
+}
+
+function msgWeekly_(ctx, date) {
+  const w = computeWeek_(ctx, date);
+  const lines = [
+    '📋 <b>주간보고</b> ' + labelDate_(w.days[0].date) + ' ~ ' + labelDate_(w.days[4].date),
+    '',
+    '<b>[조별]</b>',
+  ];
+  w.groupRows.slice().sort((a, b) => b.score - a.score).forEach((g, i) => {
+    const detail = w.stages.filter(st => g.counts[st]).map(st => st + ' ' + g.counts[st]).join(' · ');
+    lines.push((i + 1) + '위 ' + esc_(g.name) + ' ' + g.score + '점' + (detail ? '  (' + detail + ')' : ''));
+  });
+
+  const people = w.personRows.filter(p => p.member);
+  const mvp = people.filter(p => p.score > 0).sort((a, b) => b.score - a.score || b.reports - a.reports).slice(0, 3);
+  if (mvp.length) {
+    lines.push('', '🏅 <b>주간 MVP</b>');
+    mvp.forEach((p, i) => lines.push((i + 1) + '. ' + esc_(p.name) + ' ' + p.score + '점 (' + p.reports + '건)'));
+  }
+
+  lines.push('', '<b>[개인별]</b>');
+  ctx.groups.forEach(g => {
+    const xs = people.filter(p => p.group === g);
+    if (!xs.length) return;
+    lines.push('• ' + esc_(g));
+    xs.forEach(p => lines.push('  ' + esc_(p.name) + ' ' + p.score + '점 (' +
+      ctx.dailyStages.map(st => st + ' ' + (p.counts[st] || 0)).join(', ') + ')'));
+  });
+
+  const missing = people.filter(p => p.submitDays < w.closedDays);
+  if (missing.length) {
+    lines.push('', '❌ <b>미제출일 있음</b>');
+    lines.push(byGroupLines_(ctx, missing, p => p.name + '(' + (w.closedDays - p.submitDays) + '일)'));
+  }
+  const mo = computeMonth_(ctx, date);
+  if (mo.stages.length) {
+    lines.push('', '🎯 <b>' + mo.month + '월 월목표 현황</b>');
+    mo.groupRows.forEach(g => lines.push('• ' + esc_(g.name) + ': ' + mo.stages.map(st => st + ' ' + (g.counts[st] || 0) + '건').join(' · ')));
+  }
+  const link = dashLink_(ctx, { tab: 'week', date: date });
+  if (link) lines.push('', '📊 주간현황: ' + link);
+  return lines.join('\n').trim();
+}
+
+
+function buildCtx_(data) {
+  const s = data.settings;
+  const stageScore = new Map(data.stages.map(x => [x.name, x.score]));
+  const memberGroup = new Map(data.members.map(m => [m.name, m.group]));
+  const startDate = normDate_(s.START_DATE) || '2000-01-01';
+
+  const reports = data.reports
+    .filter(r => r.date && r.date >= startDate)
+    .map(r => Object.assign({}, r, {
+      score: stageScore.has(r.stage) ? stageScore.get(r.stage) : r.score,
+      group: memberGroup.get(r.name) || r.group || '미분류',
+    }));
+
+  const byDate = new Map();
+  reports.forEach(r => {
+    if (!byDate.has(r.date)) byDate.set(r.date, new Map());
+    const m = byDate.get(r.date);
+    const cur = m.get(r.name) || { name: r.name, group: r.group, score: 0, count: 0, onTime: false, counts: {} };
+    cur.score += r.score;
+    cur.count++;
+    cur.counts[r.stage] = (cur.counts[r.stage] || 0) + 1;
+    if (!r.late) cur.onTime = true;
+    m.set(r.name, cur);
+  });
+
+  const groups = [];
+  data.members.forEach(m => { if (groups.indexOf(m.group) < 0) groups.push(m.group); });
+  reports.forEach(r => { if (groups.indexOf(r.group) < 0) groups.push(r.group); });
+  // 1조, 2조, 3조 … 순서 (미분류는 맨 뒤)
+  groups.sort((a, b) => (a === '미분류') - (b === '미분류') || a.localeCompare(b, 'ko', { numeric: true }));
+  // 명단도 조 순서 → 가나다순으로 정렬 (미제출/미달성/리마인드 등 모든 목록에 적용)
+  const members = data.members.slice().sort((x, y) => groups.indexOf(x.group) - groups.indexOf(y.group) || x.name.localeCompare(y.name, 'ko'));
+
+  const empty = new Map();
+  return {
+    settings: s,
+    target: Number(s.TARGET_SCORE) || 0,
+    deadline: normHM_(s.DEADLINE) || '23:00',
+    startDate: startDate,
+    members: members,
+    memberSet: new Set(members.map(m => m.name)),
+    groups: groups,
+    stages: data.stages,
+    dailyStages: data.stages.filter(x => !x.monthly).map(x => x.name),
+    monthlyStages: data.stages.filter(x => x.monthly).map(x => x.name),
+    holidays: new Set(data.holidays),
+    reports: reports,
+    now: data.now || { date: todayStr_(), hm: nowHM_() },
+    day(date) { return byDate.get(date) || empty; },
+  };
+}
+
+/** 그 날 집계가 끝났는지 (지난 날짜이거나, 오늘인데 마감이 지남) */
+function isClosed_(ctx, date) {
+  return date < ctx.now.date || (date === ctx.now.date && ctx.now.hm >= ctx.deadline);
+}
+
+/** 연속 미달성 일수 (평일만, 휴일·주말 제외, 집계 시작일 이전 제외) */
+function streak_(ctx, name, date) {
+  let d = isClosed_(ctx, date) ? date : addDays_(date, -1);
+  let n = 0;
+  for (let i = 0; i < 500 && d >= ctx.startDate; i++) {
+    if (isWorkday_(d, ctx.holidays)) {
+      const x = ctx.day(d).get(name);
+      if (x && x.score >= ctx.target) break;
+      n++;
+    }
+    d = addDays_(d, -1);
+  }
+  return n;
+}
+
+function sortKo_(a, b) { return a.name.localeCompare(b.name, 'ko'); }
+
+function computeHome_(ctx, date) {
+  const day = ctx.day(date);
+  const rows = Array.from(day.values());
+  const total = rows.reduce((a, r) => a + r.score, 0);
+  const workday = isWorkday_(date, ctx.holidays);
+
+  const groupScore = {};
+  ctx.groups.forEach(g => { groupScore[g] = 0; });
+  rows.forEach(r => { groupScore[r.group] = (groupScore[r.group] || 0) + r.score; });
+
+  const memberDay = ctx.members.map(m => {
+    const x = day.get(m.name);
+    return { name: m.name, group: m.group, score: x ? x.score : 0, count: x ? x.count : 0, submitted: !!x, counts: dailyCounts_(ctx, x && x.counts) };
+  });
+
+  return {
+    workday: workday,
+    closed: isClosed_(ctx, date),
+    stats: {
+      active: rows.length,
+      total: total,
+      avg: rows.length ? Math.round((total / rows.length) * 10) / 10 : 0,
+      achievers: rows.filter(r => r.score >= ctx.target).length,
+      members: ctx.members.length,
+    },
+    top3: rows.slice()
+      .sort((a, b) => b.score - a.score || b.count - a.count || sortKo_(a, b))
+      .slice(0, 3)
+      .map(r => ({ name: r.name, group: r.group, score: r.score, count: r.count, counts: dailyCounts_(ctx, r.counts) })),
+    groupRank: Object.keys(groupScore)
+      .filter(g => g !== '미분류' || groupScore[g] > 0)
+      .map(g => ({ name: g, score: groupScore[g] }))
+      .sort((a, b) => b.score - a.score),
+    notSubmitted: workday ? memberDay.filter(x => !x.submitted) : [],
+    late: rows.filter(r => !r.onTime).map(r => ({ name: r.name, group: r.group })),
+    underTarget: workday
+      ? memberDay.filter(x => x.score < ctx.target)
+        .sort((a, b) => ctx.groups.indexOf(a.group) - ctx.groups.indexOf(b.group) || sortKo_(a, b))
+      : [],
+    streaks: ctx.members
+      .map(m => ({ name: m.name, group: m.group, days: streak_(ctx, m.name, date) }))
+      .filter(x => x.days > 0)
+      .sort((a, b) => b.days - a.days || sortKo_(a, b)),
+  };
+}
+
+/** 일일 단계별 건수 (0건 포함) */
+function dailyCounts_(ctx, counts) {
+  const o = {};
+  ctx.dailyStages.forEach(st => { o[st] = (counts && counts[st]) || 0; });
+  return o;
+}
+
+/** "찾기 0건 · 만남 1건 · 따기 0건 · 복음방 0건" */
+function countsText_(ctx, counts) {
+  return ctx.dailyStages.map(st => st + ' ' + ((counts && counts[st]) || 0) + '건').join(' · ');
+}
+
+/** 이번 달 월목표 현황 (신카접수·수신서작성·센터등록 등) */
+function computeMonth_(ctx, date) {
+  const from = date.slice(0, 8) + '01';
+  const to = date.slice(0, 8) + '31';
+  const stages = ctx.monthlyStages;
+  const reports = ctx.reports.filter(r => r.date >= from && r.date <= to && stages.indexOf(r.stage) >= 0);
+  const groupRows = ctx.groups.map(g => ({ name: g, counts: {}, total: 0 }));
+  const people = {};
+  reports.forEach(r => {
+    let g = groupRows.filter(x => x.name === r.group)[0];
+    if (!g) { g = { name: r.group, counts: {}, total: 0 }; groupRows.push(g); }
+    g.counts[r.stage] = (g.counts[r.stage] || 0) + 1; g.total++;
+    const p = people[r.name] || (people[r.name] = { name: r.name, group: r.group, counts: {}, total: 0 });
+    p.counts[r.stage] = (p.counts[r.stage] || 0) + 1; p.total++;
+  });
+  return {
+    month: Number(date.slice(5, 7)),
+    stages: stages,
+    groupRows: groupRows.filter(g => g.name !== '미분류' || g.total > 0),
+    personRows: Object.keys(people).map(k => people[k])
+      .sort((a, b) => b.total - a.total || ctx.groups.indexOf(a.group) - ctx.groups.indexOf(b.group) || sortKo_(a, b)),
+  };
+}
+
+function blankAgg_(stages) {
+  const counts = {};
+  stages.forEach(s => { counts[s] = 0; });
+  return { counts: counts, score: 0, reports: 0 };
+}
+
+function addToAgg_(agg, r) {
+  if (agg.counts.hasOwnProperty(r.stage)) agg.counts[r.stage]++;
+  agg.score += r.score;
+  agg.reports++;
+}
+
+/** reports 를 조별/개인별로 집계. dates = 제출일/달성일 계산 대상 날짜 목록 */
+function aggregate_(ctx, reports, dates) {
+  const stages = ctx.stages.map(s => s.name);
+  const groupAgg = {};
+  ctx.groups.forEach(g => { groupAgg[g] = blankAgg_(stages); });
+  const personAgg = {};
+  ctx.members.forEach(m => { personAgg[m.name] = Object.assign(blankAgg_(stages), { group: m.group, member: true }); });
+
+  reports.forEach(r => {
+    if (!groupAgg[r.group]) groupAgg[r.group] = blankAgg_(stages);
+    addToAgg_(groupAgg[r.group], r);
+    if (!personAgg[r.name]) personAgg[r.name] = Object.assign(blankAgg_(stages), { group: r.group, member: false });
+    addToAgg_(personAgg[r.name], r);
+  });
+
+  const personRows = Object.keys(personAgg).map(name => {
+    const p = personAgg[name];
+    let submitDays = 0, achieveDays = 0;
+    dates.forEach(d => {
+      const x = ctx.day(d).get(name);
+      if (x) submitDays++;
+      if (x && x.score >= ctx.target) achieveDays++;
+    });
+    return Object.assign({ name: name, submitDays: submitDays, achieveDays: achieveDays }, p);
+  });
+  personRows.sort((a, b) => {
+    const ga = ctx.groups.indexOf(a.group), gb = ctx.groups.indexOf(b.group);
+    return ga - gb || sortKo_(a, b);
+  });
+
+  const groupRows = Object.keys(groupAgg)
+    .filter(g => g !== '미분류' || groupAgg[g].reports > 0)
+    .map(g => Object.assign({ name: g }, groupAgg[g]));
+
+  return { stages: stages, groupRows: groupRows, personRows: personRows };
+}
+
+function computeWeek_(ctx, date) {
+  const mon = weekStart_(date);
+  const days = [0, 1, 2, 3, 4].map(i => {
+    const d = addDays_(mon, i);
+    return { date: d, label: labelDate_(d), workday: isWorkday_(d, ctx.holidays), closed: isClosed_(ctx, d) };
+  });
+  const fri = days[4].date;
+  const targetDays = days.filter(d => d.workday && d.closed && d.date >= ctx.startDate).map(d => d.date);
+  const reports = ctx.reports.filter(r => r.date >= mon && r.date <= fri);
+  const agg = aggregate_(ctx, reports, targetDays);
+
+  // 개인별 요일 그리드
+  const grid = ctx.members.map(m => ({
+    name: m.name,
+    group: m.group,
+    cells: days.map(d => {
+      if (!d.workday) return { s: 'off' };
+      const x = ctx.day(d.date).get(m.name);
+      if (x) return { s: x.score >= ctx.target ? 'ok' : 'under', score: x.score, late: !x.onTime };
+      if (!d.closed || d.date < ctx.startDate) return { s: 'wait' };
+      return { s: 'miss' };
+    }),
+  }));
+
+  return Object.assign(agg, { days: days, closedDays: targetDays.length, grid: grid });
+}
+
+function computeCumulative_(ctx) {
+  const dates = [];
+  let d = ctx.startDate < '2000-01-02' ? (ctx.reports.reduce((m, r) => (r.date < m ? r.date : m), ctx.now.date)) : ctx.startDate;
+  const from = d;
+  for (let i = 0; i < 2000 && d <= ctx.now.date; i++) {
+    if (isWorkday_(d, ctx.holidays) && isClosed_(ctx, d)) dates.push(d);
+    d = addDays_(d, 1);
+  }
+  const agg = aggregate_(ctx, ctx.reports, dates);
+  return Object.assign(agg, { from: from, to: ctx.now.date, closedDays: dates.length });
+}
+
+function computeDashboard_(ctx, date) {
+  return {
+    date: date,
+    label: labelDate_(date),
+    today: ctx.now.date,
+    target: ctx.target,
+    deadline: ctx.deadline,
+    formUrl: ctx.settings.FORM_URL || '',
+    dailyStages: ctx.dailyStages,
+    stageTable: ctx.stages,
+    home: computeHome_(ctx, date),
+    month: computeMonth_(ctx, date),
+    week: computeWeek_(ctx, date),
+    cum: computeCumulative_(ctx),
+    generatedAt: ctx.now.date + ' ' + ctx.now.hm,
+  };
+}
+
+
+function splitList_(s) {
+  return String(s || '').split(/[,，\n]/).map(x => x.trim()).filter(Boolean);
+}
+
+function pad2_(n) { return ('0' + n).slice(-2); }
+
+function normDate_(v) {
+  if (v instanceof Date) return fmtKST(v, 'date');
+  const m = String(v || '').match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);
+  return m ? m[1] + '-' + pad2_(m[2]) + '-' + pad2_(m[3]) : '';
+}
+
+function normHM_(v) {
+  if (v instanceof Date) return fmtKST(v, 'hm');
+  const str = String(v || '');
+  const m = str.match(/(\d{1,2}):(\d{2})/);
+  if (!m) return '';
+  let h = Number(m[1]);
+  if (/오후|PM/i.test(str) && h < 12) h += 12;
+  if (/오전|AM/i.test(str) && h === 12) h = 0;
+  return pad2_(h) + ':' + m[2];
+}
+
+function minutes_(hm) { const p = hm.split(':'); return Number(p[0]) * 60 + Number(p[1]); }
+
+function todayStr_() { return fmtKST(new Date(), 'date'); }
+function nowHM_() { return fmtKST(new Date(), 'hm'); }
+
+// 'yyyy-MM-dd' 문자열 날짜 계산 (UTC 정오 기준이라 시간대 영향 없음)
+function s2d_(s) { return new Date(s + 'T12:00:00Z'); }
+function d2s_(d) { return d.toISOString().slice(0, 10); }
+function addDays_(s, n) { const d = s2d_(s); d.setUTCDate(d.getUTCDate() + n); return d2s_(d); }
+function dow_(s) { return s2d_(s).getUTCDay(); }
+function weekStart_(s) { const w = dow_(s); return addDays_(s, w === 0 ? -6 : 1 - w); }
+function isWorkday_(s, holidays) { const w = dow_(s); return w >= 1 && w <= 5 && !(holidays && holidays.has(s)); }
+function labelDate_(s) { const d = s2d_(s); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate() + '(' + WEEKDAYS[d.getUTCDay()] + ')'; }
+
+module.exports = {
+  TZ, WEEKDAYS, fmtKST,
+  buildCtx_, computeDashboard_, computeHome_, computeWeek_, computeMonth_,
+  msgMorning_, msgRemind_, msgDeadline_, msgWeekly_, weeklyTarget_,
+  isWorkday_, dow_, addDays_, labelDate_, normDate_, normHM_, minutes_, splitList_,
+  todayStr_, nowHM_,
+};

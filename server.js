@@ -1,0 +1,240 @@
+'use strict';
+/**
+ * 신학 선봉 특전대 - 활동보고 취합 봇 & 대시보드 (Railway)
+ *
+ *  GET  /                 보고 폼
+ *  GET  /dashboard        대시보드 (?date=yyyy-MM-dd&tab=home|week|cum)
+ *  GET  /api/config       폼 설정 (명단, 단계, 유형 …)
+ *  POST /api/report       보고 제출 → 구글 시트 '보고' 탭
+ *  GET  /api/dashboard    대시보드 데이터
+ *  GET  /admin/preview    (ADMIN_KEY 필요) 오늘 보낼 메시지 미리보기
+ *  GET  /admin/test-send  (ADMIN_KEY 필요) 텔레그램 연결 테스트
+ *
+ * 텔레그램 자동 발송: 1분마다 확인 (평일 아침 링크 · 리마인드 · 마감 결과, 주간보고)
+ */
+require('dotenv').config();
+const fs = require('fs');
+const path = require('path');
+const express = require('express');
+const cron = require('node-cron');
+const L = require('./src/logic');
+const sheets = require('./src/sheets');
+
+const PORT = process.env.PORT || 3000;
+const PUBLIC_URL = (process.env.PUBLIC_URL ||
+  (process.env.RAILWAY_PUBLIC_DOMAIN ? 'https://' + process.env.RAILWAY_PUBLIC_DOMAIN : '')).replace(/\/+$/, '');
+const ADMIN_KEY = process.env.ADMIN_KEY || '';
+const THEMES = { '1': 'cream', '2': 'night', '3': 'plaid' };
+
+/* ---------- 공통 ---------- */
+
+/** 시트 '설정' 값 + 환경변수(우선) */
+function effectiveSettings(s) {
+  return Object.assign({}, s, {
+    BOT_TOKEN: process.env.BOT_TOKEN || s.BOT_TOKEN || '',
+    CHAT_ID: process.env.CHAT_ID || s.CHAT_ID || '',
+    FORM_URL: PUBLIC_URL ? PUBLIC_URL + '/' : (s.FORM_URL || ''),
+    DASHBOARD_URL: PUBLIC_URL ? PUBLIC_URL + '/dashboard' : (s.DASHBOARD_URL || ''),
+  });
+}
+
+async function getCtx(opts) {
+  const data = await sheets.loadAll(opts);
+  const ctx = L.buildCtx_(Object.assign({}, data, { settings: effectiveSettings(data.settings) }));
+  return { ctx, data };
+}
+
+async function tg(settings, text) {
+  if (!settings.BOT_TOKEN || !settings.CHAT_ID) throw new Error('BOT_TOKEN / CHAT_ID 가 설정되지 않았습니다.');
+  const res = await fetch('https://api.telegram.org/bot' + settings.BOT_TOKEN + '/sendMessage', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ chat_id: settings.CHAT_ID, text, parse_mode: 'HTML', disable_web_page_preview: true }),
+  });
+  if (!res.ok) throw new Error('텔레그램 발송 실패: ' + res.status + ' ' + (await res.text()));
+}
+
+const isDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
+
+/* ---------- 웹 ---------- */
+
+const app = express();
+app.use(express.json({ limit: '50kb' }));
+app.use(express.text({ type: 'text/plain', limit: '50kb' })); // 예전 폼(text/plain) 호환
+
+const FORM_HTML = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
+const DASH_HTML = fs.readFileSync(path.join(__dirname, 'public', 'dashboard.html'), 'utf8');
+
+app.get('/', (req, res) => res.type('html').send(FORM_HTML));
+
+app.get('/dashboard', async (req, res) => {
+  let theme = 'cream';
+  try { const { data } = await getCtx(); theme = THEMES[String(data.settings.THEME || '1').trim()] || 'cream'; } catch (e) { /* 기본 테마 */ }
+  const init = {
+    date: isDate(req.query.date) ? req.query.date : '',
+    tab: ['home', 'week', 'cum'].indexOf(req.query.tab) >= 0 ? req.query.tab : 'home',
+    theme,
+  };
+  res.type('html').send(DASH_HTML
+    .replace('__INIT_JSON__', JSON.stringify(init).replace(/</g, '\\u003c'))
+    .replace('__THEME__', theme));
+});
+
+app.get('/api/config', async (req, res) => {
+  try {
+    const { ctx } = await getCtx();
+    const today = ctx.now.date;
+    res.json({
+      ok: true,
+      members: ctx.members,
+      stages: ctx.stages,
+      types: L.splitList_(ctx.settings.TYPE_OPTIONS),
+      deadline: ctx.deadline,
+      target: ctx.target,
+      today,
+      todayLabel: L.labelDate_(today),
+      workday: L.isWorkday_(today, ctx.holidays),
+    });
+  } catch (err) {
+    console.error('config 오류:', err);
+    res.status(500).json({ ok: false, error: '설정을 불러오지 못했습니다.' });
+  }
+});
+
+app.post('/api/report', async (req, res) => {
+  try {
+    let b = req.body;
+    if (typeof b === 'string') b = JSON.parse(b || '{}');
+    const clean = v => String(v == null ? '' : v).trim();
+    const name = clean(b.name);
+    const prospect = clean(b.prospect).slice(0, 50);
+    const contact = clean(b.contact).replace(/\D/g, '');
+    const type = clean(b.type);
+    const stage = clean(b.stage);
+    const next = clean(b.next);
+    const content = clean(b.content).slice(0, 2000);
+
+    const { ctx } = await getCtx({ fresh: true });
+    const member = ctx.members.filter(m => m.name === name)[0];
+    if (!member) throw new Error('명단에 없는 활동자입니다: ' + name);
+    if (!prospect) throw new Error('섭외자 이름을 입력하세요.');
+    if (contact && contact.length !== 4) throw new Error('연락처는 끝 4자리 숫자로 입력하세요.');
+    const st = ctx.stages.filter(x => x.name === stage)[0];
+    if (!st) throw new Error('전도단계를 선택하세요.');
+    const types = L.splitList_(ctx.settings.TYPE_OPTIONS);
+    if (types.length && types.indexOf(type) < 0) throw new Error('섭외유형을 선택하세요.');
+    if (['예', '아니오'].indexOf(next) < 0) throw new Error('다음 만남 여부를 선택하세요.');
+
+    const now = new Date();
+    const date = L.fmtKST(now, 'date');
+    const hm = L.fmtKST(now, 'hm');
+    const workday = L.isWorkday_(date, ctx.holidays);
+    const late = workday && hm >= ctx.deadline;
+
+    await sheets.appendReport([L.fmtKST(now, 'full'), date, name, member.group, prospect, contact, type, stage, next, content, st.score, late ? 'Y' : '']);
+
+    const after = (await getCtx({ fresh: true })).ctx;
+    const mine = after.day(date).get(name) || { score: st.score, count: 1 };
+    res.json({ ok: true, score: st.score, todayScore: mine.score, todayCount: mine.count, target: after.target, late, workday });
+  } catch (err) {
+    console.warn('보고 제출 실패:', err.message);
+    res.status(400).json({ ok: false, error: err.message || '제출 실패' });
+  }
+});
+
+app.get('/api/dashboard', async (req, res) => {
+  try {
+    const { ctx, data } = await getCtx();
+    const date = isDate(req.query.date) ? req.query.date : ctx.now.date;
+    const out = L.computeDashboard_(ctx, date);
+    out.formUrl = PUBLIC_URL ? PUBLIC_URL + '/' : '/';
+    out.theme = THEMES[String(data.settings.THEME || '1').trim()] || 'cream';
+    res.json(out);
+  } catch (err) {
+    console.error('대시보드 오류:', err);
+    res.status(500).json({ error: '데이터를 불러오지 못했습니다.' });
+  }
+});
+
+function requireAdmin(req, res, next) {
+  if (!ADMIN_KEY || req.query.key !== ADMIN_KEY) return res.status(403).send('forbidden');
+  next();
+}
+
+app.get('/admin/preview', requireAdmin, async (req, res) => {
+  const { ctx } = await getCtx({ fresh: true });
+  const d = isDate(req.query.date) ? req.query.date : ctx.now.date;
+  const parts = [
+    '[아침]\n' + L.msgMorning_(ctx, d),
+    '[리마인드]\n' + (L.msgRemind_(ctx, d) || '(전원 제출 → 발송 안 함)'),
+    '[마감]\n' + L.msgDeadline_(ctx, d),
+    '[주간보고]\n' + L.msgWeekly_(ctx, L.weeklyTarget_(d)),
+  ];
+  res.type('text/plain').send(parts.join('\n\n────────────\n\n').replace(/<\/?b>/g, ''));
+});
+
+app.get('/admin/test-send', requireAdmin, async (req, res) => {
+  try {
+    const { ctx } = await getCtx();
+    await tg(ctx.settings, '✅ 특전대 보고봇(Railway) 연결 테스트입니다.');
+    res.send('sent');
+  } catch (err) { res.status(500).send(err.message); }
+});
+
+app.get('/health', (req, res) => res.send('ok'));
+
+/* ---------- 텔레그램 자동 발송 ---------- */
+
+const sentLocal = new Set();
+let ticking = false;
+
+async function tick() {
+  if (ticking) return;
+  ticking = true;
+  try {
+    const { ctx, data } = await getCtx({ fresh: true });
+    const s = ctx.settings;
+    const today = ctx.now.date;
+    const hm = ctx.now.hm;
+    const jobs = [];
+
+    if (L.isWorkday_(today, ctx.holidays)) {
+      jobs.push(['morning', s.MORNING_TIME, () => L.msgMorning_(ctx, today)]);
+      L.splitList_(s.REMIND_TIMES).forEach((t, i) => jobs.push(['remind' + i, t, () => L.msgRemind_(ctx, today)]));
+      jobs.push(['deadline', ctx.deadline, () => L.msgDeadline_(ctx, today)]);
+    }
+    const wd = L.WEEKDAYS.indexOf(String(s.WEEKLY_DAY || '토').trim().charAt(0));
+    if (L.dow_(today) === (wd < 0 ? 6 : wd)) {
+      jobs.push(['weekly', s.WEEKLY_TIME || '09:00', () => L.msgWeekly_(ctx, L.weeklyTarget_(today))]);
+    }
+
+    for (const [key, time, build] of jobs) {
+      const at = L.normHM_(time);
+      if (!at || hm < at) continue;
+      const sk = today + '_' + key;
+      if (data.sent.has(sk) || sentLocal.has(sk)) continue;
+      sentLocal.add(sk);
+      // 서버가 멈춰 있다가 늦게 깨어난 경우 10분 넘게 지난 작업은 보내지 않음
+      if (L.minutes_(hm) - L.minutes_(at) > 10) { await sheets.markSent(sk, L.fmtKST(new Date(), 'full') + ' (건너뜀)'); continue; }
+      const text = build();
+      if (text) {
+        try { await tg(s, text); } catch (err) { sentLocal.delete(sk); console.error(key + ' 발송 실패:', err.message); continue; }
+        console.log('📨 발송: ' + sk);
+      }
+      await sheets.markSent(sk, L.fmtKST(new Date(), 'full'));
+    }
+  } catch (err) {
+    console.error('tick 오류:', err.message);
+  } finally {
+    ticking = false;
+  }
+}
+
+if (process.env.SCHEDULER !== 'off') {
+  cron.schedule('* * * * *', tick, { timezone: L.TZ });
+  console.log('⏰ 텔레그램 자동 발송 스케줄러 시작 (1분 간격)');
+}
+
+app.listen(PORT, () => console.log('✅ 서버 시작: 포트 ' + PORT + (PUBLIC_URL ? ' · ' + PUBLIC_URL : '')));
+
+module.exports = { app, tick };

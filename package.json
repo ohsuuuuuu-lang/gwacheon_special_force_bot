@@ -1,0 +1,19 @@
+{
+  "name": "gwacheon-special-force-bot",
+  "version": "1.0.0",
+  "description": "신학 선봉 특전대 활동보고 취합 봇 & 크리스마스 대시보드",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "googleapis": "^144.0.0",
+    "node-cron": "^3.0.3"
+  }
+}

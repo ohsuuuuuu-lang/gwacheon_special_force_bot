@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>신학 선봉 특전대활동 대시보드</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+  :root {
+    --red:#b3261e; --red2:#7f1d1d; --redl:#fdecea;
+    --g:#1f6b3a; --g2:#14532d; --gl:#eaf4ec;
+    --gold:#d4a017; --goldl:#fff6d8;
+    --or:#c2410c; --orl:#fff1e6;
+    --line:#ece6dc; --tx:#2b2b2b; --mu:#7a7268; --bg:#f7f2ea;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--tx); font-family:'Pretendard Variable','Pretendard','Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif; font-size:16px; }
+  body::before { /* 은은한 패턴 */
+    content:''; position:fixed; inset:0; pointer-events:none; z-index:0; opacity:.35;
+    background-image:radial-gradient(#e6dccb 1px, transparent 1.4px); background-size:22px 22px;
+  }
+  .wrap { position:relative; z-index:1; max-width:1100px; margin:0 auto; padding:16px; }
+
+  /* 눈 */
+  .snow { position:fixed; inset:0; pointer-events:none; z-index:4; overflow:hidden; }
+  .snow i { position:absolute; top:-30px; color:#fff; text-shadow:0 0 3px rgba(70,100,150,.9), 0 0 8px rgba(255,255,255,.9); font-style:normal; animation:fall linear infinite; }
+  @keyframes fall { to { transform:translateY(110vh) translateX(var(--dx)) rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .snow { display:none; } }
+
+  header { position:relative; overflow:hidden; border-radius:16px; padding:22px 18px 18px; text-align:center; color:#fff;
+    background:linear-gradient(135deg,var(--red) 0%,var(--red2) 100%); box-shadow:0 6px 18px rgba(127,29,29,.25); }
+  header::after { content:''; position:absolute; left:0; right:0; bottom:0; height:6px;
+    background:repeating-linear-gradient(90deg,#fff 0 14px,var(--red) 14px 28px); opacity:.9; }
+  header .lights { font-size:18px; letter-spacing:6px; margin-bottom:6px; }
+  header h1 { margin:0; font-size:30px; letter-spacing:-.3px; color:#fff7e0; text-shadow:0 2px 0 rgba(0,0,0,.15); }
+  header .sub { font-size:14px; opacity:.85; margin-top:6px; }
+
+  .nav { display:flex; justify-content:center; align-items:center; gap:8px; margin:16px 0; }
+  .nav button { background:var(--g); color:#fff; border:0; border-radius:8px; padding:9px 15px; font-weight:700; cursor:pointer; font-size:15px; }
+  .nav button.today { background:var(--red); }
+  .nav .date { font-weight:800; font-size:20px; min-width:130px; text-align:center; cursor:pointer; }
+  .nav input[type=date] { position:absolute; opacity:0; pointer-events:none; width:0; }
+
+  .tabs { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:16px; }
+  .tabs button { background:#fff; border:1px solid var(--line); border-radius:10px; padding:13px; font-weight:700; font-size:17px; cursor:pointer; color:var(--tx); }
+  .tabs button.on { background:var(--red); border-color:var(--red); color:#fff; box-shadow:0 3px 10px rgba(179,38,30,.25); }
+
+  .card { background:#fff; border-radius:14px; box-shadow:0 1px 3px rgba(60,40,20,.08); margin-bottom:14px; overflow:hidden; border:1px solid var(--line); }
+  .card h2 { margin:0; background:var(--gl); padding:14px 18px; font-size:19px; color:var(--g2); display:flex; justify-content:space-between; align-items:center; gap:8px;
+    border-bottom:2px dashed #cfe3d3; }
+  .card.red h2 { background:var(--redl); color:var(--red2); border-bottom-color:#f5c6c2; }
+  .card.gold h2 { background:var(--goldl); color:#7a5a00; border-bottom-color:#f0dd9c; }
+  .card h2 small { font-weight:600; color:var(--mu); font-size:14px; }
+  .card .body { padding:16px 18px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:14px; }
+  .grid2 > .card { margin-bottom:0; }
+
+  .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+  .stat { border-radius:12px; padding:18px 8px; text-align:center; background:var(--gl); }
+  .stat:nth-child(2n) { background:var(--redl); }
+  .stat .k { font-size:14px; color:var(--mu); font-weight:600; }
+  .stat .v { font-size:38px; font-weight:800; color:var(--g2); margin-top:4px; }
+  .stat:nth-child(2n) .v { color:var(--red2); }
+  .stat .v small { font-size:18px; color:var(--mu); font-weight:600; }
+
+  .tw { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; }
+  th { background:var(--g2); color:#fff; font-weight:700; font-size:15px; padding:11px 8px; white-space:nowrap; }
+  .card.red th { background:var(--red2); }
+  td { text-align:center; padding:11px 8px; font-size:17px; font-weight:600; border-bottom:1px solid var(--line); white-space:nowrap; }
+  tr.sep td { border-top:2px solid #d9cfbf; }
+  td.name { font-weight:800; font-size:18px; }
+  td.left { text-align:left; }
+  .muted { color:var(--mu); }
+  .empty { color:var(--mu); text-align:center; padding:18px 0; }
+
+  .pills { display:inline-flex; gap:4px; flex-wrap:nowrap; }
+  .pill { display:inline-block; font-size:14px; padding:3px 9px; border-radius:999px; background:var(--gl); color:var(--g2); font-weight:600; }
+  .pill.zero { background:#f3f0eb; color:#b0a89c; font-weight:500; }
+
+  .chips { display:flex; flex-direction:column; gap:10px; }
+  .chips .row { display:flex; gap:8px; align-items:flex-start; }
+  .chips .gname { flex:0 0 52px; font-size:17px; font-weight:800; color:var(--g2); padding-top:4px; }
+  .chips .list { display:flex; flex-wrap:wrap; gap:6px; }
+  .chip { display:inline-block; padding:4px 10px; border-radius:999px; background:var(--redl); color:var(--red); font-weight:700; font-size:16px; }
+  .chip.late { background:var(--orl); color:var(--or); }
+  .tag { display:inline-block; font-size:12px; padding:1px 6px; border-radius:4px; margin-left:4px; font-weight:700; }
+  .tag.miss { background:var(--redl); color:var(--red); }
+  .tag.late { background:var(--orl); color:var(--or); }
+
+  .c-ok { background:#e3f1e6; color:var(--g2); font-weight:700; }
+  .c-under { background:var(--orl); color:var(--or); font-weight:700; }
+  .c-miss { background:var(--redl); color:var(--red); font-weight:700; }
+  .c-off, .c-wait { color:#b8b0a4; }
+  .legend { display:flex; gap:12px; font-size:14px; color:var(--mu); margin-top:10px; flex-wrap:wrap; }
+  .legend span::before { content:''; display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
+  .legend .l-ok::before { background:#c9e5cf; } .legend .l-under::before { background:#fed7b5; } .legend .l-miss::before { background:#f8c4c0; }
+  .medal { font-size:22px; }
+
+  .notice { background:var(--goldl); color:#7a5a00; border:1px solid #f0dd9c; border-radius:10px; padding:12px 16px; margin-bottom:14px; font-size:15px; }
+  .loading { text-align:center; padding:60px 0; color:var(--mu); }
+
+  .rules td, .rules th { padding:9px 10px; }
+  .kind { display:inline-block; font-size:12px; font-weight:700; padding:2px 8px; border-radius:6px; }
+  .kind.d { background:var(--gl); color:var(--g2); }
+  .kind.m { background:var(--goldl); color:#7a5a00; }
+  .rule-notes { margin:12px 0 0; padding-left:18px; color:var(--mu); font-size:15px; line-height:1.7; }
+  .rule-notes b { color:var(--tx); }
+
+  .foot { text-align:center; color:var(--mu); font-size:14px; margin:18px 0 8px; }
+  .foot a { display:inline-block; background:var(--red); color:#fff; text-decoration:none; font-weight:800; padding:12px 22px; border-radius:999px; font-size:16px; box-shadow:0 4px 12px rgba(179,38,30,.25); }
+  .foot .bye { margin-top:12px; }
+
+  @media (max-width:760px) {
+    .wrap { padding:10px; }
+    .grid2 { grid-template-columns:1fr; }
+    .stats { grid-template-columns:repeat(2,1fr); }
+    .stat .v { font-size:30px; }
+    .tabs button { font-size:14px; padding:11px 4px; white-space:nowrap; }
+    .nav .date { font-size:17px; min-width:0; }
+    header h1 { font-size:23px; }
+    th { padding:8px 5px; font-size:13.5px; }
+    td { padding:8px 5px; font-size:15px; }
+    td.name { font-size:16px; }
+    .pill { font-size:12.5px; }
+  }
+/* 공통: 꼬마전구 줄 */
+.xmas-lights { position:relative; z-index:3; height:34px; margin:-6px 0 4px;
+  background:
+    radial-gradient(circle at 50% 70%, var(--b1) 0 6px, transparent 7px) 0 0/112px 34px,
+    radial-gradient(circle at 50% 70%, var(--b2) 0 6px, transparent 7px) 28px 0/112px 34px,
+    radial-gradient(circle at 50% 70%, var(--b3) 0 6px, transparent 7px) 56px 0/112px 34px,
+    radial-gradient(circle at 50% 70%, var(--b4) 0 6px, transparent 7px) 84px 0/112px 34px;
+  background-repeat:repeat-x;
+  --b1:#ff4d4d; --b2:#ffd54a; --b3:#4ade80; --b4:#60a5fa;
+  animation:twinkle 1.6s steps(1) infinite; filter:drop-shadow(0 0 6px rgba(255,230,150,.8)); }
+.xmas-lights::before { content:''; position:absolute; left:0; right:0; top:6px; height:16px;
+  border-bottom:2px solid #2d3b2f; border-radius:0 0 50% 50%/0 0 100% 100%;
+  background:none; -webkit-mask:none; }
+@keyframes twinkle { 50% { --b1:#ffd54a; --b2:#4ade80; --b3:#60a5fa; --b4:#ff4d4d; } }
+@media (prefers-reduced-motion: reduce) { .xmas-lights { animation:none; } }
+
+  /* 양쪽 여백 장식 (넓은 화면) */
+  .xmas-side, .xmas-scene, .sleigh { display:none; }
+  @media (min-width:1360px) {
+    .xmas-side { display:block; position:fixed; top:0; bottom:0; width:calc((100vw - 1100px) / 2); z-index:0; pointer-events:none; }
+    .xmas-side.left { left:0; } .xmas-side.right { right:0; }
+    .xmas-side .orn { position:absolute; top:0; left:50%; width:min(300px,92%); aspect-ratio:360/440; transform-origin:top center;
+      background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20360%20440%22%3E%20%3Cdefs%3E%20%3CradialGradient%20id%3D%22r%22%20cx%3D%22.35%22%20cy%3D%22.35%22%20r%3D%22.7%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23ff8a80%22%2F%3E%3Cstop%20offset%3D%22.55%22%20stop-color%3D%22%23d32f2f%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%237f1d1d%22%2F%3E%3C%2FradialGradient%3E%20%3CradialGradient%20id%3D%22g%22%20cx%3D%22.35%22%20cy%3D%22.35%22%20r%3D%22.7%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23fff3b0%22%2F%3E%3Cstop%20offset%3D%22.55%22%20stop-color%3D%22%23e0a800%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%238a6500%22%2F%3E%3C%2FradialGradient%3E%20%3CradialGradient%20id%3D%22e%22%20cx%3D%22.35%22%20cy%3D%22.35%22%20r%3D%22.7%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23a7f3c0%22%2F%3E%3Cstop%20offset%3D%22.55%22%20stop-color%3D%22%232e7d4f%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2314532d%22%2F%3E%3C%2FradialGradient%3E%20%3CradialGradient%20id%3D%22b%22%20cx%3D%22.35%22%20cy%3D%22.35%22%20r%3D%22.7%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23cfe6ff%22%2F%3E%3Cstop%20offset%3D%22.55%22%20stop-color%3D%22%233b82c4%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%231e3a6b%22%2F%3E%3C%2FradialGradient%3E%20%3C%2Fdefs%3E%20%3Cg%20stroke%3D%22%23b8a27a%22%20stroke-width%3D%221.5%22%3E%20%3Cline%20x1%3D%2250%22%20y1%3D%220%22%20x2%3D%2250%22%20y2%3D%22150%22%2F%3E%3Cline%20x1%3D%22125%22%20y1%3D%220%22%20x2%3D%22125%22%20y2%3D%22260%22%2F%3E%20%3Cline%20x1%3D%22200%22%20y1%3D%220%22%20x2%3D%22200%22%20y2%3D%22110%22%2F%3E%3Cline%20x1%3D%22270%22%20y1%3D%220%22%20x2%3D%22270%22%20y2%3D%22330%22%2F%3E%3Cline%20x1%3D%22325%22%20y1%3D%220%22%20x2%3D%22325%22%20y2%3D%22190%22%2F%3E%20%3C%2Fg%3E%20%3Cg%3E%20%3Crect%20x%3D%2244%22%20y%3D%22146%22%20width%3D%2212%22%20height%3D%229%22%20rx%3D%222%22%20fill%3D%22%23c9a227%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%22178%22%20r%3D%2224%22%20fill%3D%22url%28%23r%29%22%2F%3E%20%3Crect%20x%3D%22119%22%20y%3D%22256%22%20width%3D%2212%22%20height%3D%229%22%20rx%3D%222%22%20fill%3D%22%23c9a227%22%2F%3E%3Ccircle%20cx%3D%22125%22%20cy%3D%22285%22%20r%3D%2221%22%20fill%3D%22url%28%23g%29%22%2F%3E%20%3Crect%20x%3D%22194%22%20y%3D%22106%22%20width%3D%2212%22%20height%3D%229%22%20rx%3D%222%22%20fill%3D%22%23c9a227%22%2F%3E%3Ccircle%20cx%3D%22200%22%20cy%3D%22134%22%20r%3D%2220%22%20fill%3D%22url%28%23e%29%22%2F%3E%20%3Crect%20x%3D%22264%22%20y%3D%22326%22%20width%3D%2212%22%20height%3D%229%22%20rx%3D%222%22%20fill%3D%22%23c9a227%22%2F%3E%3Ccircle%20cx%3D%22270%22%20cy%3D%22360%22%20r%3D%2226%22%20fill%3D%22url%28%23r%29%22%2F%3E%20%3Cpath%20d%3D%22M325%20192%20l7%2016%2017%202%20-13%2011%204%2017%20-15%20-9%20-15%209%204%20-17%20-13%20-11%2017%20-2z%22%20fill%3D%22url%28%23g%29%22%20stroke%3D%22%238a6500%22%20stroke-width%3D%221%22%2F%3E%20%3C%2Fg%3E%20%3Cg%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-opacity%3D%22.5%22%20stroke-width%3D%222%22%3E%20%3Cpath%20d%3D%22M40%20168%20a14%2014%200%200%201%2010%20-8%22%2F%3E%3Cpath%20d%3D%22M117%20276%20a12%2012%200%200%201%209%20-7%22%2F%3E%3Cpath%20d%3D%22M191%20126%20a11%2011%200%200%201%208%20-6%22%2F%3E%3Cpath%20d%3D%22M258%20348%20a15%2015%200%200%201%2011%20-9%22%2F%3E%20%3C%2Fg%3E%20%3C%2Fsvg%3E%20") top center/contain no-repeat; animation:sway 5s ease-in-out infinite alternate; }
+    .xmas-side.right .orn { animation-delay:-2.5s; }
+    .xmas-side .tree { position:absolute; bottom:8px; left:50%; transform:translateX(-50%); width:min(280px,90%); aspect-ratio:360/430;
+      background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20360%20430%22%3E%20%3Cellipse%20cx%3D%22180%22%20cy%3D%22418%22%20rx%3D%22175%22%20ry%3D%2214%22%20fill%3D%22%23000%22%20opacity%3D%22.12%22%2F%3E%20%3Crect%20x%3D%22165%22%20y%3D%22350%22%20width%3D%2230%22%20height%3D%2250%22%20fill%3D%22%236d4c2f%22%2F%3E%20%3Cpath%20d%3D%22M180%2060%20L95%20190%20H130%20L70%20280%20H110%20L40%20370%20H320%20L250%20280%20H290%20L230%20190%20H265%20Z%22%20fill%3D%22%231f6b3a%22%2F%3E%20%3Cpath%20d%3D%22M180%2060%20L95%20190%20H130%20L70%20280%20H110%20L40%20370%20H180%20Z%22%20fill%3D%22%23257a44%22%2F%3E%20%3Cpath%20d%3D%22M120%20175%20Q180%20205%20240%20172%20M95%20265%20Q180%20300%20268%20262%20M70%20355%20Q180%20392%20292%20352%22%20stroke%3D%22%23e8c96a%22%20stroke-width%3D%224%22%20fill%3D%22none%22%20stroke-dasharray%3D%222%209%22%20stroke-linecap%3D%22round%22%2F%3E%20%3Cg%3E%3Ccircle%20cx%3D%22150%22%20cy%3D%22150%22%20r%3D%227%22%20fill%3D%22%23e53935%22%2F%3E%3Ccircle%20cx%3D%22212%22%20cy%3D%22160%22%20r%3D%227%22%20fill%3D%22%23ffd54a%22%2F%3E%3Ccircle%20cx%3D%22125%22%20cy%3D%22235%22%20r%3D%228%22%20fill%3D%22%2360a5fa%22%2F%3E%20%3Ccircle%20cx%3D%22185%22%20cy%3D%22245%22%20r%3D%228%22%20fill%3D%22%23e53935%22%2F%3E%3Ccircle%20cx%3D%22245%22%20cy%3D%22230%22%20r%3D%228%22%20fill%3D%22%23ffd54a%22%2F%3E%3Ccircle%20cx%3D%22100%22%20cy%3D%22330%22%20r%3D%229%22%20fill%3D%22%23ffd54a%22%2F%3E%20%3Ccircle%20cx%3D%22165%22%20cy%3D%22320%22%20r%3D%229%22%20fill%3D%22%2360a5fa%22%2F%3E%3Ccircle%20cx%3D%22225%22%20cy%3D%22335%22%20r%3D%229%22%20fill%3D%22%23e53935%22%2F%3E%3Ccircle%20cx%3D%22280%22%20cy%3D%22325%22%20r%3D%228%22%20fill%3D%22%234ade80%22%2F%3E%3C%2Fg%3E%20%3Cpath%20d%3D%22M180%2022%20l11%2024%2026%203%20-19%2017%206%2026%20-24%20-14%20-24%2014%206%20-26%20-19%20-17%2026%20-3z%22%20fill%3D%22%23ffd54a%22%20stroke%3D%22%23c99700%22%20stroke-width%3D%222%22%2F%3E%20%3Cg%3E%20%3Crect%20x%3D%2238%22%20y%3D%22358%22%20width%3D%2270%22%20height%3D%2256%22%20rx%3D%224%22%20fill%3D%22%23c62828%22%2F%3E%3Crect%20x%3D%2268%22%20y%3D%22358%22%20width%3D%2210%22%20height%3D%2256%22%20fill%3D%22%23ffd54a%22%2F%3E%3Crect%20x%3D%2238%22%20y%3D%22380%22%20width%3D%2270%22%20height%3D%2210%22%20fill%3D%22%23ffd54a%22%2F%3E%20%3Cpath%20d%3D%22M73%20358%20q-22%20-22%20-26%20-4%20q4%2010%2026%204%20q22%20-22%2026%20-4%20q-4%2010%20-26%204z%22%20fill%3D%22%23ffd54a%22%2F%3E%20%3Crect%20x%3D%22232%22%20y%3D%22372%22%20width%3D%2262%22%20height%3D%2242%22%20rx%3D%224%22%20fill%3D%22%231e6fbf%22%2F%3E%3Crect%20x%3D%22258%22%20y%3D%22372%22%20width%3D%229%22%20height%3D%2242%22%20fill%3D%22%23fff%22%2F%3E%3Crect%20x%3D%22232%22%20y%3D%22388%22%20width%3D%2262%22%20height%3D%229%22%20fill%3D%22%23fff%22%2F%3E%20%3Crect%20x%3D%22290%22%20y%3D%22384%22%20width%3D%2244%22%20height%3D%2230%22%20rx%3D%223%22%20fill%3D%22%232e7d4f%22%2F%3E%3Crect%20x%3D%22308%22%20y%3D%22384%22%20width%3D%228%22%20height%3D%2230%22%20fill%3D%22%23e53935%22%2F%3E%20%3Crect%20x%3D%22118%22%20y%3D%22388%22%20width%3D%2244%22%20height%3D%2226%22%20rx%3D%223%22%20fill%3D%22%23ffd54a%22%2F%3E%3Crect%20x%3D%22136%22%20y%3D%22388%22%20width%3D%228%22%20height%3D%2226%22%20fill%3D%22%23c62828%22%2F%3E%20%3C%2Fg%3E%20%3C%2Fsvg%3E%20") bottom center/contain no-repeat; }
+    .xmas-side.right .tree { transform:translateX(-50%) scaleX(-1); }
+    .xmas-side .buddy { display:none; position:absolute; bottom:6px; z-index:1; background-repeat:no-repeat; background-position:bottom center; background-size:contain; }
+    @keyframes sway { from { transform:translateX(-50%) rotate(-1.5deg); } to { transform:translateX(-50%) rotate(1.5deg); } }
+    .sleigh { display:block; position:fixed; top:300px; left:0; width:260px; aspect-ratio:420/110; z-index:0; pointer-events:none;
+      background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20420%20110%22%3E%20%3Cg%20stroke%3D%22%23c9a227%22%20stroke-width%3D%222%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M150%2070%20L250%2062%22%2F%3E%3Cpath%20d%3D%22M60%2066%20L150%2070%22%2F%3E%3C%2Fg%3E%20%3Cg%20fill%3D%22%238b5e3c%22%3E%20%3Cpath%20d%3D%22M20%2060%20q10%20-14%2030%20-10%20q14%202%2016%2014%20q-8%2010%20-26%208%20q-12%204%20-20%20-12z%22%2F%3E%3Cpath%20d%3D%22M28%2072%20l-8%2018%20M44%2074%20l2%2018%20M56%2070%20l10%2014%22%20stroke%3D%22%238b5e3c%22%20stroke-width%3D%224%22%2F%3E%20%3Ccircle%20cx%3D%2216%22%20cy%3D%2252%22%20r%3D%228%22%2F%3E%3Cpath%20d%3D%22M14%2044%20q-6%20-12%20-2%20-18%20M18%2044%20q4%20-12%2010%20-14%22%20stroke%3D%22%237a5230%22%20stroke-width%3D%223%22%20fill%3D%22none%22%2F%3E%20%3Cpath%20d%3D%22M110%2064%20q10%20-14%2030%20-10%20q14%202%2016%2014%20q-8%2010%20-26%208%20q-12%204%20-20%20-12z%22%2F%3E%3Cpath%20d%3D%22M118%2076%20l-8%2018%20M134%2078%20l2%2018%20M146%2074%20l10%2014%22%20stroke%3D%22%238b5e3c%22%20stroke-width%3D%224%22%2F%3E%20%3Ccircle%20cx%3D%22106%22%20cy%3D%2256%22%20r%3D%228%22%2F%3E%3Cpath%20d%3D%22M104%2048%20q-6%20-12%20-2%20-18%20M108%2048%20q4%20-12%2010%20-14%22%20stroke%3D%22%237a5230%22%20stroke-width%3D%223%22%20fill%3D%22none%22%2F%3E%20%3C%2Fg%3E%20%3Ccircle%20cx%3D%229%22%20cy%3D%2254%22%20r%3D%224.5%22%20fill%3D%22%23ff3b30%22%2F%3E%20%3Cpath%20d%3D%22M250%2050%20h110%20q20%200%2024%20-22%20l10%204%20q-6%2044%20-40%2050%20h-96%20q-12%200%20-12%20-14z%22%20fill%3D%22%23c62828%22%2F%3E%20%3Cpath%20d%3D%22M244%2086%20h150%20q14%200%2016%20-12%22%20stroke%3D%22%23c9a227%22%20stroke-width%3D%224%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%20%3Crect%20x%3D%22300%22%20y%3D%2224%22%20width%3D%2230%22%20height%3D%2228%22%20rx%3D%223%22%20fill%3D%22%232e7d4f%22%2F%3E%3Crect%20x%3D%22312%22%20y%3D%2224%22%20width%3D%226%22%20height%3D%2228%22%20fill%3D%22%23f2c230%22%2F%3E%20%3Ccircle%20cx%3D%22282%22%20cy%3D%2234%22%20r%3D%2212%22%20fill%3D%22%23f6c9a8%22%2F%3E%3Cpath%20d%3D%22M270%2030%20q12%20-26%2030%20-6%20z%22%20fill%3D%22%23d32f2f%22%2F%3E%3Ccircle%20cx%3D%22302%22%20cy%3D%2224%22%20r%3D%224%22%20fill%3D%22%23fff%22%2F%3E%20%3Cpath%20d%3D%22M272%2038%20q10%2014%2020%200%22%20fill%3D%22%23fff%22%2F%3E%3Crect%20x%3D%22268%22%20y%3D%2244%22%20width%3D%2228%22%20height%3D%2212%22%20rx%3D%224%22%20fill%3D%22%23d32f2f%22%2F%3E%20%3C%2Fsvg%3E%20") center/contain no-repeat; animation:fly 26s linear infinite; }
+    @keyframes fly { 0% { transform:translate(110vw, 0); } 50% { transform:translate(40vw, -60px); } 100% { transform:translate(-30vw, 10px); } }
+  }
+  @media (min-width:1640px) {
+    .xmas-side .tree { left:42%; }
+    .xmas-side .buddy { display:block; }
+    .xmas-side.left .buddy { left:calc(42% + 90px); width:120px; aspect-ratio:200/270; background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20200%20270%22%3E%20%3Cellipse%20cx%3D%22100%22%20cy%3D%22262%22%20rx%3D%2270%22%20ry%3D%227%22%20fill%3D%22%23000%22%20opacity%3D%22.15%22%2F%3E%20%3Crect%20x%3D%2262%22%20y%3D%22225%22%20width%3D%2230%22%20height%3D%2234%22%20rx%3D%226%22%20fill%3D%22%23222%22%2F%3E%3Crect%20x%3D%22108%22%20y%3D%22225%22%20width%3D%2230%22%20height%3D%2234%22%20rx%3D%226%22%20fill%3D%22%23222%22%2F%3E%20%3Cpath%20d%3D%22M40%20150%20Q100%20105%20160%20150%20L170%20232%20Q100%20248%2030%20232%20Z%22%20fill%3D%22%23d32f2f%22%2F%3E%20%3Crect%20x%3D%2296%22%20y%3D%22150%22%20width%3D%228%22%20height%3D%2282%22%20fill%3D%22%23fff%22%20opacity%3D%22.9%22%2F%3E%20%3Crect%20x%3D%2233%22%20y%3D%22196%22%20width%3D%22134%22%20height%3D%2216%22%20fill%3D%22%231f1f1f%22%2F%3E%3Crect%20x%3D%2288%22%20y%3D%22193%22%20width%3D%2224%22%20height%3D%2222%22%20rx%3D%223%22%20fill%3D%22none%22%20stroke%3D%22%23f2c230%22%20stroke-width%3D%225%22%2F%3E%20%3Cpath%20d%3D%22M30%20232%20Q100%20250%20170%20232%20L170%20240%20Q100%20258%2030%20240%20Z%22%20fill%3D%22%23fff%22%2F%3E%20%3Cpath%20d%3D%22M44%20155%20Q18%20175%2022%20205%22%20stroke%3D%22%23d32f2f%22%20stroke-width%3D%2220%22%20stroke-linecap%3D%22round%22%20fill%3D%22none%22%2F%3E%20%3Cpath%20d%3D%22M156%20155%20Q190%20140%20186%20108%22%20stroke%3D%22%23d32f2f%22%20stroke-width%3D%2220%22%20stroke-linecap%3D%22round%22%20fill%3D%22none%22%2F%3E%20%3Ccircle%20cx%3D%2223%22%20cy%3D%22210%22%20r%3D%2211%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%22185%22%20cy%3D%22100%22%20r%3D%2211%22%20fill%3D%22%23fff%22%2F%3E%20%3Ccircle%20cx%3D%22100%22%20cy%3D%2298%22%20r%3D%2238%22%20fill%3D%22%23f6c9a8%22%2F%3E%20%3Cpath%20d%3D%22M58%20100%20Q60%20165%20100%20172%20Q140%20165%20142%20100%20Q130%20122%20100%20124%20Q70%20122%2058%20100%20Z%22%20fill%3D%22%23fff%22%2F%3E%20%3Cpath%20d%3D%22M80%20122%20Q100%20112%20120%20122%20Q100%20130%2080%20122Z%22%20fill%3D%22%23f2f2f2%22%2F%3E%20%3Ccircle%20cx%3D%2286%22%20cy%3D%2292%22%20r%3D%224%22%20fill%3D%22%23333%22%2F%3E%3Ccircle%20cx%3D%22114%22%20cy%3D%2292%22%20r%3D%224%22%20fill%3D%22%23333%22%2F%3E%20%3Ccircle%20cx%3D%2278%22%20cy%3D%22104%22%20r%3D%226%22%20fill%3D%22%23f28b82%22%20opacity%3D%22.7%22%2F%3E%3Ccircle%20cx%3D%22122%22%20cy%3D%22104%22%20r%3D%226%22%20fill%3D%22%23f28b82%22%20opacity%3D%22.7%22%2F%3E%20%3Ccircle%20cx%3D%22100%22%20cy%3D%22106%22%20r%3D%227%22%20fill%3D%22%23ef9a7a%22%2F%3E%20%3Cpath%20d%3D%22M62%2072%20Q90%2010%20150%2040%20Q132%2052%20138%2072%20Z%22%20fill%3D%22%23d32f2f%22%2F%3E%20%3Crect%20x%3D%2258%22%20y%3D%2264%22%20width%3D%2284%22%20height%3D%2216%22%20rx%3D%228%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%22152%22%20cy%3D%2240%22%20r%3D%2211%22%20fill%3D%22%23fff%22%2F%3E%20%3C%2Fsvg%3E%20"); }
+    .xmas-side.right .buddy { left:calc(42% + 85px); width:125px; aspect-ratio:220/250; background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20220%20250%22%3E%20%3Cellipse%20cx%3D%22110%22%20cy%3D%22242%22%20rx%3D%2280%22%20ry%3D%227%22%20fill%3D%22%23000%22%20opacity%3D%22.15%22%2F%3E%20%3Cg%20stroke%3D%22%237a5230%22%20stroke-width%3D%227%22%20stroke-linecap%3D%22round%22%20fill%3D%22none%22%3E%20%3Cpath%20d%3D%22M84%2070%20Q60%2040%2066%2012%20M70%2046%20Q50%2044%2042%2030%20M68%2028%20Q80%2018%2084%206%22%2F%3E%20%3Cpath%20d%3D%22M136%2070%20Q160%2040%20154%2012%20M150%2046%20Q170%2044%20178%2030%20M152%2028%20Q140%2018%20136%206%22%2F%3E%20%3C%2Fg%3E%20%3Crect%20x%3D%2268%22%20y%3D%22190%22%20width%3D%2214%22%20height%3D%2250%22%20rx%3D%225%22%20fill%3D%22%238b5e3c%22%2F%3E%3Crect%20x%3D%2296%22%20y%3D%22195%22%20width%3D%2214%22%20height%3D%2245%22%20rx%3D%225%22%20fill%3D%22%237a5230%22%2F%3E%20%3Crect%20x%3D%22128%22%20y%3D%22195%22%20width%3D%2214%22%20height%3D%2245%22%20rx%3D%225%22%20fill%3D%22%237a5230%22%2F%3E%3Crect%20x%3D%22154%22%20y%3D%22190%22%20width%3D%2214%22%20height%3D%2250%22%20rx%3D%225%22%20fill%3D%22%238b5e3c%22%2F%3E%20%3Cg%20fill%3D%22%233b2a1d%22%3E%3Crect%20x%3D%2268%22%20y%3D%22232%22%20width%3D%2214%22%20height%3D%229%22%20rx%3D%223%22%2F%3E%3Crect%20x%3D%2296%22%20y%3D%22232%22%20width%3D%2214%22%20height%3D%229%22%20rx%3D%223%22%2F%3E%3Crect%20x%3D%22128%22%20y%3D%22232%22%20width%3D%2214%22%20height%3D%229%22%20rx%3D%223%22%2F%3E%3Crect%20x%3D%22154%22%20y%3D%22232%22%20width%3D%2214%22%20height%3D%229%22%20rx%3D%223%22%2F%3E%3C%2Fg%3E%20%3Cellipse%20cx%3D%22118%22%20cy%3D%22178%22%20rx%3D%2262%22%20ry%3D%2240%22%20fill%3D%22%239a6a43%22%2F%3E%3Cellipse%20cx%3D%22112%22%20cy%3D%22190%22%20rx%3D%2234%22%20ry%3D%2220%22%20fill%3D%22%23d9b48f%22%2F%3E%20%3Cpath%20d%3D%22M178%20168%20q16%20-10%2014%208%22%20stroke%3D%22%239a6a43%22%20stroke-width%3D%228%22%20stroke-linecap%3D%22round%22%20fill%3D%22none%22%2F%3E%20%3Crect%20x%3D%2286%22%20y%3D%22118%22%20width%3D%2248%22%20height%3D%2250%22%20rx%3D%2220%22%20fill%3D%22%239a6a43%22%2F%3E%20%3Cpath%20d%3D%22M84%20140%20Q110%20154%20136%20140%22%20stroke%3D%22%23d32f2f%22%20stroke-width%3D%228%22%20fill%3D%22none%22%2F%3E%3Ccircle%20cx%3D%22110%22%20cy%3D%22152%22%20r%3D%227%22%20fill%3D%22%23f2c230%22%2F%3E%20%3Cellipse%20cx%3D%2272%22%20cy%3D%2278%22%20rx%3D%2218%22%20ry%3D%229%22%20fill%3D%22%239a6a43%22%20transform%3D%22rotate%28-25%2072%2078%29%22%2F%3E%3Cellipse%20cx%3D%22148%22%20cy%3D%2278%22%20rx%3D%2218%22%20ry%3D%229%22%20fill%3D%22%239a6a43%22%20transform%3D%22rotate%2825%20148%2078%29%22%2F%3E%20%3Cellipse%20cx%3D%22110%22%20cy%3D%2296%22%20rx%3D%2238%22%20ry%3D%2236%22%20fill%3D%22%23a8744b%22%2F%3E%20%3Cellipse%20cx%3D%22110%22%20cy%3D%22118%22%20rx%3D%2226%22%20ry%3D%2220%22%20fill%3D%22%23d9b48f%22%2F%3E%20%3Ccircle%20cx%3D%2296%22%20cy%3D%2288%22%20r%3D%227%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%22124%22%20cy%3D%2288%22%20r%3D%227%22%20fill%3D%22%23fff%22%2F%3E%20%3Ccircle%20cx%3D%2297%22%20cy%3D%2289%22%20r%3D%224%22%20fill%3D%22%23222%22%2F%3E%3Ccircle%20cx%3D%22125%22%20cy%3D%2289%22%20r%3D%224%22%20fill%3D%22%23222%22%2F%3E%20%3Ccircle%20cx%3D%22110%22%20cy%3D%22112%22%20r%3D%2216%22%20fill%3D%22%23ff3b30%22%20opacity%3D%22.35%22%2F%3E%20%3Ccircle%20cx%3D%22110%22%20cy%3D%22112%22%20r%3D%2211%22%20fill%3D%22%23e53935%22%2F%3E%3Ccircle%20cx%3D%22106%22%20cy%3D%22108%22%20r%3D%223.5%22%20fill%3D%22%23fff%22%20opacity%3D%22.8%22%2F%3E%20%3Cpath%20d%3D%22M100%20128%20Q110%20134%20120%20128%22%20stroke%3D%22%235a3b22%22%20stroke-width%3D%222.5%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%20%3C%2Fsvg%3E%20"); }
+  }
+  @media (prefers-reduced-motion: reduce) { .xmas-side .orn, .sleigh { animation:none; } }
+
+  /* 테마 2: 눈 내리는 밤 */
+  body.theme-night { background:#0c1f3f; }
+  body.theme-night::before { opacity:1; background:
+    radial-gradient(1.5px 1.5px at 12% 18%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 28% 8%, #fff 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 47% 22%, #fff9 50%, transparent 51%), radial-gradient(1px 1px at 66% 12%, #fff 50%, transparent 51%),
+    radial-gradient(2px 2px at 84% 26%, #fffc 50%, transparent 51%), radial-gradient(1px 1px at 93% 6%, #fff 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 5% 40%, #fff8 50%, transparent 51%), radial-gradient(1px 1px at 38% 45%, #fff8 50%, transparent 51%),
+    radial-gradient(1px 1px at 75% 50%, #fff8 50%, transparent 51%), radial-gradient(ellipse at 50% -10%, #2b5ea0 0%, transparent 60%),
+    linear-gradient(180deg,#0a1a36 0%,#12305a 55%,#1e4a7c 100%); }
+  @media (min-width:1360px) {
+    body.theme-night .xmas-scene { display:block; position:fixed; left:0; right:0; bottom:0; height:210px; z-index:0; pointer-events:none;
+      background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%201200%20210%27%20preserveAspectRatio%3D%27xMidYMax%20slice%27%3E%3Cpath%20fill%3D%27%23eef4fb%27%20d%3D%27M0%20165%20Q200%20130%20420%20160%20T820%20150%20T1200%20158%20V210%20H0z%27%2F%3E%3Cpath%20fill%3D%27%23ffffff%27%20d%3D%27M0%20185%20Q300%20160%20600%20182%20T1200%20176%20V210%20H0z%27%2F%3E%3C%2Fsvg%3E") bottom center/cover no-repeat; }
+  }
+  /* 테마 3: 레드 체크 */
+  body.theme-plaid { background:#9b1c1c; }
+  body.theme-plaid::before { opacity:1; background:
+    repeating-linear-gradient(0deg, rgba(0,0,0,.14) 0 22px, transparent 22px 44px), repeating-linear-gradient(90deg, rgba(0,0,0,.14) 0 22px, transparent 22px 44px),
+    repeating-linear-gradient(0deg, transparent 0 20px, rgba(255,255,255,.12) 20px 22px, transparent 22px 44px),
+    repeating-linear-gradient(90deg, transparent 0 20px, rgba(255,255,255,.12) 20px 22px, transparent 22px 44px),
+    repeating-linear-gradient(0deg, transparent 0 9px, rgba(20,83,45,.35) 9px 13px, transparent 13px 44px),
+    repeating-linear-gradient(90deg, transparent 0 9px, rgba(20,83,45,.35) 9px 13px, transparent 13px 44px), #9b1c1c; }
+  body.theme-plaid header { background:linear-gradient(135deg,#14532d 0%,#0b3b1e 100%); box-shadow:0 6px 18px rgba(0,0,0,.3); }
+  body.theme-plaid .tabs button { border-color:transparent; }
+  body.theme-plaid .tabs button.on { background:#14532d; box-shadow:0 3px 10px rgba(0,0,0,.3); }
+  body.theme-night .nav .date, body.theme-night .foot, body.theme-plaid .nav .date, body.theme-plaid .foot { color:#fff; }
+</style>
+</head>
+<body class="theme-__THEME__">
+<div class="xmas-scene" aria-hidden="true"></div>
+<div class="xmas-side left" aria-hidden="true"><div class="orn"></div><div class="tree"></div><div class="buddy"></div></div>
+<div class="xmas-side right" aria-hidden="true"><div class="orn"></div><div class="tree"></div><div class="buddy"></div></div>
+<div class="sleigh" aria-hidden="true"></div>
+<div class="snow" id="snow" aria-hidden="true"></div>
+
+<div class="wrap">
+  <div class="xmas-lights" aria-hidden="true"></div>
+  <header>
+    <div class="lights">🎄 ⭐ 🔔 🎁 ❄️</div>
+    <h1>신학 선봉 특전대활동 대시보드</h1>
+    <div class="sub" id="sub">불러오는 중…</div>
+  </header>
+
+  <div class="nav">
+    <button onclick="move(-1)" aria-label="이전 평일">◀</button>
+    <div class="date" id="dateLabel" onclick="pickDate()" title="날짜 선택">-</div>
+    <input type="date" id="datePicker" onchange="go(this.value)">
+    <button class="today" onclick="go('')">오늘</button>
+    <button onclick="move(1)" aria-label="다음 평일">▶</button>
+  </div>
+
+  <div class="tabs">
+    <button data-tab="home" onclick="setTab('home')">🏠 Home</button>
+    <button data-tab="week" onclick="setTab('week')">🎄 주간현황</button>
+    <button data-tab="cum" onclick="setTab('cum')">🎁 누적현황</button>
+  </div>
+
+  <div id="view"><div class="loading">불러오는 중…</div></div>
+  <div id="rules"></div>
+  <div class="foot" id="foot"></div>
+</div>
+
+<script>
+  var INIT = __INIT_JSON__;
+  var STATE = { date: INIT.date || '', tab: INIT.tab || 'home', data: null };
+
+  /* ---------- 눈 내리기 ---------- */
+  (function () {
+    var box = document.getElementById('snow'), flakes = ['❄', '❅', '❆', '•'];
+    var n = window.innerWidth < 600 ? 28 : 70;
+    for (var i = 0; i < n; i++) {
+      var f = document.createElement('i');
+      f.textContent = flakes[i % flakes.length];
+      f.style.left = Math.random() * 100 + 'vw';
+      f.style.fontSize = (10 + Math.random() * 18) + 'px';
+      f.style.opacity = (0.6 + Math.random() * 0.4).toFixed(2);
+      f.style.animationDuration = (9 + Math.random() * 12) + 's';
+      f.style.animationDelay = (-Math.random() * 20) + 's';
+      f.style.setProperty('--dx', (Math.random() * 80 - 40) + 'px');
+      box.appendChild(f);
+    }
+  })();
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]; }); }
+  function addDays(s, n) { var d = new Date(s + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+  function dow(s) { return new Date(s + 'T12:00:00Z').getUTCDay(); }
+
+  function load(date) {
+    document.getElementById('view').innerHTML = '<div class="loading">❄️ 불러오는 중…</div>';
+    fetch('/api/dashboard' + (date ? '?date=' + encodeURIComponent(date) : ''))
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d.error) throw new Error(d.error);
+        STATE.data = d; STATE.date = d.date;
+        if (d.theme) document.body.className = 'theme-' + d.theme;
+        var q = '?date=' + d.date + (STATE.tab !== 'home' ? '&tab=' + STATE.tab : '');
+        history.replaceState(null, '', location.pathname + q);
+        render();
+      })
+      .catch(function (e) { document.getElementById('view').innerHTML = '<div class="loading">오류: ' + esc(e.message || e) + '</div>'; });
+  }
+  function go(date) { load(date); }
+  function move(n) {
+    var d = STATE.date || STATE.data.today;
+    do { d = addDays(d, n); } while (dow(d) === 0 || dow(d) === 6);
+    load(d);
+  }
+  function pickDate() {
+    var p = document.getElementById('datePicker');
+    p.value = STATE.date;
+    if (p.showPicker) { try { p.showPicker(); return; } catch (e) {} }
+    var v = prompt('날짜 (yyyy-mm-dd)', STATE.date);
+    if (v && /^\d{4}-\d{2}-\d{2}$/.test(v)) load(v);
+  }
+  function setTab(t) {
+    STATE.tab = t; render();
+    history.replaceState(null, '', location.pathname + '?date=' + STATE.date + (t !== 'home' ? '&tab=' + t : ''));
+  }
+
+  function card(title, body, extra, cls) {
+    return '<div class="card ' + (cls || '') + '"><h2><span>' + title + '</span>' + (extra ? '<small>' + extra + '</small>' : '') + '</h2><div class="body">' + body + '</div></div>';
+  }
+  function table(heads, rows, emptyMsg, cls) {
+    if (!rows.length) return '<div class="empty">' + (emptyMsg || '데이터가 없습니다') + '</div>';
+    return '<div class="tw"><table class="' + (cls || '') + '"><thead><tr>' + heads.map(function (h) { return '<th>' + h + '</th>'; }).join('') +
+      '</tr></thead><tbody>' + rows.join('') + '</tbody></table></div>';
+  }
+  /** 찾기 0건 · 만남 1건 … */
+  function pills(stages, counts) {
+    return '<span class="pills">' + stages.map(function (s) {
+      var n = (counts && counts[s]) || 0;
+      return '<span class="pill' + (n ? '' : ' zero') + '">' + esc(s) + ' ' + n + '건</span>';
+    }).join('') + '</span>';
+  }
+  function groupChips(list, cls) {
+    if (!list.length) return '';
+    var groups = [];
+    list.forEach(function (x) { if (groups.indexOf(x.group) < 0) groups.push(x.group); });
+    return '<div class="chips">' + groups.map(function (g) {
+      return '<div class="row"><div class="gname">' + esc(g) + '</div><div class="list">' +
+        list.filter(function (x) { return x.group === g; }).map(function (x) { return '<span class="chip ' + (cls || '') + '">' + esc(x.name) + '</span>'; }).join('') +
+        '</div></div>';
+    }).join('') + '</div>';
+  }
+
+  function render() {
+    var d = STATE.data; if (!d) return;
+    document.getElementById('dateLabel').textContent = d.date + ' ' + d.label.replace(/^.*\(/, '(');
+    document.getElementById('sub').textContent = '마감 ' + d.deadline + ' · 일일목표 ' + d.target + '점 · 갱신 ' + d.generatedAt;
+    Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === STATE.tab); });
+    document.getElementById('view').innerHTML = STATE.tab === 'week' ? renderWeek(d) : STATE.tab === 'cum' ? renderCum(d) : renderHome(d);
+    document.getElementById('rules').innerHTML = renderRules(d);
+    document.getElementById('foot').innerHTML =
+      (d.formUrl ? '<a href="' + esc(d.formUrl) + '" target="_blank">✍️ 활동 보고하러 가기</a>' : '') +
+      '<div class="bye">🎄 오늘도 수고하셨습니다 🎄</div>';
+  }
+
+  function renderHome(d) {
+    var h = d.home, ds = d.dailyStages, out = '';
+    if (!h.workday) out += '<div class="notice">🎅 주말·휴일은 집계하지 않습니다. (보고는 기록되지만 미제출/미달성에 포함되지 않아요)</div>';
+    else if (!h.closed) out += '<div class="notice">⏰ 아직 마감(' + d.deadline + ') 전입니다. 미제출/미달성 명단은 현재 기준이에요.</div>';
+
+    var s = h.stats;
+    out += card('⭐ 전체통계', '<div class="stats">' +
+      stat('오늘 활동자', s.active, '/' + s.members) + stat('총 점수', s.total) + stat('평균 점수', s.avg) + stat('오늘 달성자', s.achievers) +
+      '</div>');
+
+    var medals = ['🥇', '🥈', '🥉'];
+    var top = h.top3.map(function (x, i) {
+      return '<tr><td class="medal">' + medals[i] + '</td><td class="name">' + esc(x.name) + '</td><td>' + esc(x.group) + '</td><td><b>' + x.score + '점</b></td><td>' + pills(ds, x.counts) + '</td></tr>';
+    });
+    out += card('🎁 오늘 TOP3', table(['순위', '활동자', '조', '점수', '활동내역'], top, '아직 보고가 없습니다'), '', 'red');
+
+    var gr = h.groupRank.map(function (x, i) { return '<tr><td>' + (i + 1) + '</td><td class="name">' + esc(x.name) + '</td><td><b>' + x.score + '</b></td></tr>'; });
+    var ns = '';
+    if (h.workday) {
+      ns = groupChips(h.notSubmitted) || '<div class="empty">🎉 전원 제출 완료</div>';
+      if (h.late.length) ns += '<div style="margin-top:12px"><div class="muted" style="font-size:12px;margin-bottom:6px">마감 후 제출(지각)</div>' + groupChips(h.late, 'late') + '</div>';
+    } else {
+      ns = '<div class="empty">집계일이 아닙니다</div>';
+    }
+    out += '<div class="grid2">' +
+      card('🔔 조별 순위', table(['순위', '조', '점수'], gr)) +
+      card('❄️ 미제출자', ns, h.workday ? h.notSubmitted.length + '명' : '', 'red') + '</div>';
+
+    var ut = h.underTarget.map(function (x) {
+      return '<tr><td class="name">' + esc(x.name) + '</td><td>' + esc(x.group) + '</td><td><b>' + x.score + '점</b>' +
+        (x.submitted ? '' : '<span class="tag miss">미제출</span>') + '</td><td>' + pills(ds, x.counts) + '</td></tr>';
+    });
+    out += card('⚠️ 오늘 미달성자', table(['활동자', '조', '점수', '활동내역'], ut, h.workday ? '🎉 전원 달성' : '집계일이 아닙니다'),
+      h.underTarget.length + '명 · 일일목표 ' + d.target + '점', 'red');
+
+    var st = h.streaks.map(function (x) { return '<tr><td class="name">' + esc(x.name) + '</td><td>' + esc(x.group) + '</td><td>' + x.days + '일</td></tr>'; });
+    out += '<div class="grid2">' +
+      card('🕯️ 연속 미달성자', table(['활동자', '조', '연속일수'], st, '없음'), '평일 기준') +
+      renderMonth(d.month) + '</div>';
+    return out;
+  }
+  function stat(k, v, small) { return '<div class="stat"><div class="k">' + k + '</div><div class="v">' + v + (small ? '<small>' + small + '</small>' : '') + '</div></div>'; }
+
+  function renderMonth(m) {
+    if (!m || !m.stages.length) return '';
+    var g = m.groupRows.map(function (x) {
+      return '<tr><td class="name">' + esc(x.name) + '</td>' + m.stages.map(function (s) { return '<td>' + (x.counts[s] || 0) + '</td>'; }).join('') + '<td><b>' + x.total + '</b></td></tr>';
+    });
+    var p = m.personRows.map(function (x) {
+      return '<tr><td class="name">' + esc(x.name) + '</td><td>' + esc(x.group) + '</td>' + m.stages.map(function (s) { return '<td>' + (x.counts[s] || 0) + '</td>'; }).join('') + '</tr>';
+    });
+    return card('🎯 ' + m.month + '월 월목표 현황',
+      table(['조'].concat(m.stages.map(esc), ['합계']), g) +
+      '<div style="height:12px"></div>' +
+      table(['활동자', '조'].concat(m.stages.map(esc)), p, '이번 달 실적이 아직 없습니다'), '건수', 'gold');
+  }
+
+  function aggTables(a, title, range, personExtraHeads, personExtra) {
+    var heads = a.stages.map(esc);
+    var gRows = a.groupRows.map(function (g) {
+      return '<tr><td class="name">' + esc(g.name) + '</td>' + a.stages.map(function (s) { return '<td>' + g.counts[s] + '</td>'; }).join('') + '<td>' + g.reports + '</td><td><b>' + g.score + '</b></td></tr>';
+    });
+    var prev = null;
+    var pRows = a.personRows.map(function (p) {
+      var sep = prev !== null && prev !== p.group ? ' class="sep"' : ''; prev = p.group;
+      return '<tr' + sep + '><td class="name">' + esc(p.name) + '</td><td>' + esc(p.group) + '</td>' +
+        a.stages.map(function (s) { return '<td>' + (p.counts[s] || '<span class="muted">0</span>') + '</td>'; }).join('') +
+        '<td>' + p.reports + '</td><td><b>' + p.score + '</b></td>' + personExtra(p) + '</tr>';
+    });
+    return card('🔔 조별 ' + title, table(['조'].concat(heads, ['건수', '점수']), gRows), range) +
+      card('🎄 개인별 ' + title, table(['활동자', '조'].concat(heads, ['건수', '점수'], personExtraHeads), pRows), range);
+  }
+
+  function renderWeek(d) {
+    var w = d.week;
+    var range = w.days[0].label + ' ~ ' + w.days[4].label;
+    var out = aggTables(w, '주간현황', range, ['제출일', '달성일'], function (p) {
+      return '<td>' + p.submitDays + '/' + w.closedDays + '</td><td>' + p.achieveDays + '</td>';
+    });
+    var heads = ['활동자', '조'].concat(w.days.map(function (x) { return x.label; }));
+    var prev = null;
+    var rows = w.grid.map(function (r) {
+      var sep = prev !== null && prev !== r.group ? ' class="sep"' : ''; prev = r.group;
+      return '<tr' + sep + '><td class="name">' + esc(r.name) + '</td><td>' + esc(r.group) + '</td>' + r.cells.map(function (c) {
+        if (c.s === 'off') return '<td class="c-off">휴</td>';
+        if (c.s === 'wait') return '<td class="c-wait">·</td>';
+        if (c.s === 'miss') return '<td class="c-miss">미제출</td>';
+        return '<td class="c-' + c.s + '">' + c.score + (c.late ? '<span class="tag late">지각</span>' : '') + '</td>';
+      }).join('') + '</tr>';
+    });
+    out += card('📅 일별 제출현황', table(heads, rows) +
+      '<div class="legend"><span class="l-ok">달성</span><span class="l-under">미달성</span><span class="l-miss">미제출</span><span>· 마감 전</span><span>휴 주말/휴일</span></div>', range);
+    return out;
+  }
+
+  function renderCum(d) {
+    var c = d.cum;
+    var rate = function (p) { return c.closedDays ? Math.round(p.submitDays / c.closedDays * 100) + '%' : '-'; };
+    return '<div class="notice">🎁 집계 기간: ' + c.from + ' ~ ' + c.to + ' (평일 ' + c.closedDays + '일)</div>' +
+      aggTables(c, '누적현황', '', ['제출일', '제출률', '달성일'], function (p) {
+        return '<td>' + p.submitDays + '</td><td>' + rate(p) + '</td><td>' + p.achieveDays + '</td>';
+      });
+  }
+
+  function renderRules(d) {
+    var rows = (d.stageTable || []).map(function (s) {
+      return '<tr><td class="name">' + esc(s.name) + '</td><td>' + (s.monthly ? '<span class="muted">-</span>' : '<b>' + s.score + '점</b>') +
+        '</td><td>' + (s.monthly ? '<span class="kind m">월목표</span>' : '<span class="kind d">일일</span>') + '</td></tr>';
+    });
+    var notes = '<ul class="rule-notes">' +
+      '<li>일일목표: 하루 <b>' + d.target + '점</b> 이상이면 달성</li>' +
+      '<li>보고 마감: 평일 <b>' + d.deadline + '</b> (이후 제출은 지각으로 표시)</li>' +
+      '<li>월목표 항목은 일일 점수 없이 <b>이번 달 건수</b>로만 집계</li>' +
+      '<li>주말·휴일은 미제출/미달성 집계에서 제외</li></ul>';
+    return card('📋 점수표 기준', table(['전도단계', '점수', '구분'], rows, '', 'rules') + notes, '', 'gold');
+  }
+
+  load(STATE.date);
+</script>
+</body>
+</html>

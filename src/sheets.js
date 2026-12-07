@@ -1,0 +1,143 @@
+'use strict';
+/**
+ * 구글 시트 읽기/쓰기 (서비스 계정)
+ *
+ * 시트 구성은 기존 Apps Script 버전과 똑같습니다:
+ *   설정 / 명단 / 전도단계 / 휴일 / 보고  (+ 발송기록: 텔레그램 중복 발송 방지용, 없으면 자동 생성)
+ */
+const { google } = require('googleapis');
+const { normDate_ } = require('./logic');
+
+const SHEET = {
+  SETTINGS: '설정',
+  MEMBERS: '명단',
+  STAGES: '전도단계',
+  HOLIDAYS: '휴일',
+  REPORTS: '보고',
+  SENT: '발송기록',
+};
+const REPORT_COLS = 12; // 제출시각 ~ 지각 (A:L)
+
+const SHEET_ID = process.env.GOOGLE_SHEET_ID;
+
+let clientPromise = null;
+function client() {
+  if (!clientPromise) {
+    clientPromise = (async () => {
+      const json = process.env.GOOGLE_SERVICE_ACCOUNT_JSON;
+      if (!json) throw new Error('GOOGLE_SERVICE_ACCOUNT_JSON 환경변수가 없습니다.');
+      if (!SHEET_ID) throw new Error('GOOGLE_SHEET_ID 환경변수가 없습니다.');
+      const auth = new google.auth.GoogleAuth({
+        credentials: JSON.parse(json),
+        scopes: ['https://www.googleapis.com/auth/spreadsheets'],
+      });
+      return google.sheets({ version: 'v4', auth: await auth.getClient() });
+    })().catch(err => { clientPromise = null; throw err; });
+  }
+  return clientPromise;
+}
+
+const q = name => "'" + name + "'";
+const str = v => String(v == null ? '' : v).trim();
+
+/* ---------- 읽기 (짧은 캐시) ---------- */
+
+let cache = null; // { at, data }
+const CACHE_MS = 15 * 1000;
+
+function invalidate() { cache = null; }
+
+async function ensureSentSheet(sheets) {
+  const meta = await sheets.spreadsheets.get({ spreadsheetId: SHEET_ID, fields: 'sheets.properties.title' });
+  const titles = meta.data.sheets.map(s => s.properties.title);
+  if (titles.indexOf(SHEET.SENT) >= 0) return;
+  await sheets.spreadsheets.batchUpdate({
+    spreadsheetId: SHEET_ID,
+    requestBody: { requests: [{ addSheet: { properties: { title: SHEET.SENT, hidden: true } } }] },
+  });
+  await sheets.spreadsheets.values.update({
+    spreadsheetId: SHEET_ID, range: q(SHEET.SENT) + '!A1:B1', valueInputOption: 'RAW',
+    requestBody: { values: [['발송키', '발송시각']] },
+  });
+}
+
+let sentSheetReady = false;
+
+/** 모든 시트를 한 번에 읽어서 logic.buildCtx_ 가 쓰는 형태로 돌려줍니다. */
+async function loadAll({ fresh = false } = {}) {
+  if (!fresh && cache && Date.now() - cache.at < CACHE_MS) return cache.data;
+  const sheets = await client();
+  if (!sentSheetReady) { await ensureSentSheet(sheets); sentSheetReady = true; }
+
+  const res = await sheets.spreadsheets.values.batchGet({
+    spreadsheetId: SHEET_ID,
+    ranges: [
+      q(SHEET.SETTINGS) + '!A:C',
+      q(SHEET.MEMBERS) + '!A:C',
+      q(SHEET.STAGES) + '!A:C',
+      q(SHEET.HOLIDAYS) + '!A:A',
+      q(SHEET.REPORTS) + '!A:L',
+      q(SHEET.SENT) + '!A:A',
+    ],
+    valueRenderOption: 'FORMATTED_VALUE',
+  });
+  const [setV, memV, stV, holV, repV, sentV] = res.data.valueRanges.map(r => (r.values || []).slice(1));
+
+  const settings = {};
+  setV.forEach(r => { if (str(r[0])) settings[str(r[0])] = str(r[1]); });
+
+  const members = memV
+    .filter(r => str(r[0]) && str(r[2]).toUpperCase() !== 'FALSE')
+    .map(r => ({ name: str(r[0]), group: str(r[1]) || '미분류' }));
+
+  const stages = stV.filter(r => str(r[0])).map(r => {
+    const score = Number(r[1]) || 0;
+    const kind = str(r[2]);
+    return { name: str(r[0]), score, monthly: kind === '월' || (!kind && score === 0) };
+  });
+
+  const holidays = holV.map(r => normDate_(r[0])).filter(Boolean);
+
+  const reports = repV.filter(r => str(r[2])).map(r => ({
+    date: normDate_(r[1]) || normDate_(r[0]),
+    name: str(r[2]),
+    group: str(r[3]),
+    stage: str(r[7]),
+    score: Number(r[10]) || 0,
+    late: str(r[11]).toUpperCase() === 'Y',
+  }));
+
+  const sent = new Set(sentV.map(r => str(r[0])).filter(Boolean));
+
+  const data = { settings, members, stages, holidays, reports, sent };
+  cache = { at: Date.now(), data };
+  return data;
+}
+
+/* ---------- 쓰기 ---------- */
+
+async function appendReport(row) {
+  const sheets = await client();
+  await sheets.spreadsheets.values.append({
+    spreadsheetId: SHEET_ID,
+    range: q(SHEET.REPORTS) + '!A:L',
+    valueInputOption: 'RAW',
+    insertDataOption: 'INSERT_ROWS',
+    requestBody: { values: [row.slice(0, REPORT_COLS)] },
+  });
+  invalidate();
+}
+
+async function markSent(key, at) {
+  const sheets = await client();
+  await sheets.spreadsheets.values.append({
+    spreadsheetId: SHEET_ID,
+    range: q(SHEET.SENT) + '!A:B',
+    valueInputOption: 'RAW',
+    insertDataOption: 'INSERT_ROWS',
+    requestBody: { values: [[key, at]] },
+  });
+  if (cache) cache.data.sent.add(key);
+}
+
+module.exports = { loadAll, appendReport, markSent, invalidate };

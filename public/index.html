@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>신학 선봉 특전대 활동보고</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+  :root { --g:#1e9e48; --g2:#16803a; --line:#e3e6e8; --tx:#1f2937; --mu:#6b7280; --red:#d32f2f; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#f2f4f3; color:var(--tx); font-family:'Pretendard Variable','Pretendard','Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif; }
+  .box { max-width:520px; margin:0 auto; background:#fff; min-height:100vh; padding:24px 18px 40px; }
+  @media (min-width:560px) { .box { margin:24px auto; min-height:0; border-radius:18px; box-shadow:0 4px 20px rgba(0,0,0,.06); } }
+  h1 { font-size:21px; margin:0 0 4px; text-align:center; }
+  .meta { text-align:center; color:var(--mu); font-size:13px; margin-bottom:18px; }
+  .meta b { color:var(--g2); }
+  .banner { background:#fff8e1; color:#8d6e00; border-radius:10px; padding:10px 12px; font-size:13px; margin-bottom:16px; }
+  label.t { display:block; font-weight:700; font-size:15px; margin:18px 0 8px; }
+  label.t .opt { color:var(--mu); font-weight:500; font-size:12px; }
+  input[type=text], input[type=tel], select, textarea {
+    width:100%; padding:14px; border:1px solid var(--line); border-radius:12px; font-size:16px; font-family:inherit; background:#fff; color:var(--tx);
+  }
+  textarea { min-height:130px; resize:vertical; }
+  input:focus, select:focus, textarea:focus { outline:none; border-color:var(--g); box-shadow:0 0 0 3px rgba(30,158,72,.15); }
+  .radios { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .radios label { display:flex; align-items:center; justify-content:center; gap:8px; border:1px solid var(--line); border-radius:12px; padding:14px; font-weight:700; cursor:pointer; }
+  .radios input { accent-color:var(--g); width:16px; height:16px; }
+  .radios label:has(input:checked) { border-color:var(--g); background:#edf8f0; color:var(--g2); }
+  button.submit { width:100%; margin-top:28px; padding:16px; border:0; border-radius:12px; font-size:17px; font-weight:800; color:#fff;
+    background:linear-gradient(135deg,var(--g),var(--g2)); box-shadow:0 6px 16px rgba(30,158,72,.25); cursor:pointer; }
+  button.submit:disabled { opacity:.6; cursor:wait; }
+  .err { color:var(--red); font-size:14px; margin-top:12px; text-align:center; min-height:1em; }
+  .done { text-align:center; padding:30px 0 10px; }
+  .done .big { font-size:54px; }
+  .done h2 { margin:8px 0 6px; }
+  .done .score { font-size:15px; color:var(--mu); margin:4px 0 22px; line-height:1.6; }
+  .done .score b { color:var(--g2); font-size:20px; }
+  .btn2 { width:100%; padding:14px; border-radius:12px; border:1px solid var(--g); background:#fff; color:var(--g2); font-weight:800; font-size:16px; cursor:pointer; }
+  .loading { text-align:center; color:var(--mu); padding:60px 0; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>📝 신학 선봉 특전대 활동보고</h1>
+  <div class="meta" id="meta">불러오는 중…</div>
+
+  <div id="loading" class="loading">명단을 불러오는 중…</div>
+
+  <form id="form" class="hidden" novalidate>
+    <div id="banner" class="banner hidden"></div>
+
+    <label class="t" for="name">🙋 활동자</label>
+    <select id="name" required><option value="">선택하세요</option></select>
+
+    <label class="t" for="prospect">👥 섭외자</label>
+    <input type="text" id="prospect" placeholder="이름을 입력하세요" autocomplete="off" required>
+
+    <label class="t" for="contact">☎ 연락처 끝 4자리 <span class="opt">(선택)</span></label>
+    <input type="tel" id="contact" placeholder="1234" inputmode="numeric" maxlength="4" pattern="\d{4}">
+
+    <label class="t" for="type">📍 섭외유형</label>
+    <select id="type" required><option value="">선택하세요</option></select>
+
+    <label class="t" for="stage">🌱 전도단계</label>
+    <select id="stage" required><option value="">선택하세요</option></select>
+
+    <label class="t">🤝 다음 만남</label>
+    <div class="radios">
+      <label><input type="radio" name="next" value="예"> 예</label>
+      <label><input type="radio" name="next" value="아니오"> 아니오</label>
+    </div>
+
+    <label class="t" for="content">📄 활동내용 <span class="opt">(선택)</span></label>
+    <textarea id="content" placeholder="간단히 적어주세요"></textarea>
+
+    <button type="submit" class="submit" id="submitBtn">보고 제출하기</button>
+    <div class="err" id="err"></div>
+  </form>
+
+  <div id="done" class="done hidden">
+    <div class="big">✅</div>
+    <h2>제출 완료!</h2>
+    <div class="score" id="doneMsg"></div>
+    <button class="btn2" onclick="again()">+ 추가 보고하기</button>
+  </div>
+</div>
+
+<script>
+
+  var CFG = null;
+  var $ = function (id) { return document.getElementById(id); };
+
+  function opt(sel, value, text) { var o = document.createElement('option'); o.value = value; o.textContent = text || value; sel.appendChild(o); }
+
+  fetch('/api/config')
+    .then(function (r) { return r.json(); })
+    .then(function (cfg) {
+      CFG = cfg;
+      // 활동자 (조별 묶음)
+      var groups = {};
+      cfg.members.forEach(function (m) { (groups[m.group] = groups[m.group] || []).push(m.name); });
+      Object.keys(groups).forEach(function (g) {
+        var og = document.createElement('optgroup'); og.label = g;
+        groups[g].forEach(function (n) { var o = document.createElement('option'); o.value = n; o.textContent = n; og.appendChild(o); });
+        $('name').appendChild(og);
+      });
+      cfg.types.forEach(function (t) { opt($('type'), t); });
+      cfg.stages.forEach(function (s) { opt($('stage'), s.name, s.name + (s.monthly ? ' (월목표)' : ' (' + s.score + '점)')); });
+
+      var saved = localStorage.getItem('reporterName');
+      if (saved && cfg.members.some(function (m) { return m.name === saved; })) $('name').value = saved;
+
+      $('meta').innerHTML = cfg.todayLabel + ' · 마감 <b>' + cfg.deadline + '</b> · 달성 기준 <b>' + cfg.target + '점</b>';
+      if (!cfg.workday) {
+        $('banner').textContent = '오늘은 집계일(평일)이 아닙니다. 보고는 기록되지만 미제출/미달성 집계에는 포함되지 않아요.';
+        $('banner').classList.remove('hidden');
+      }
+      $('loading').classList.add('hidden');
+      $('form').classList.remove('hidden');
+    })
+    .catch(function () {
+      $('loading').textContent = '명단을 불러오지 못했습니다. 잠시 후 새로고침 해주세요.';
+      $('meta').textContent = '';
+    });
+
+  $('contact').addEventListener('input', function () { this.value = this.value.replace(/\D/g, '').slice(0, 4); });
+
+  $('form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var next = document.querySelector('input[name=next]:checked');
+    var data = {
+      name: $('name').value,
+      prospect: $('prospect').value.trim(),
+      contact: $('contact').value.trim(),
+      type: $('type').value,
+      stage: $('stage').value,
+      next: next ? next.value : '',
+      content: $('content').value.trim(),
+    };
+    var err = !data.name ? '활동자를 선택하세요.'
+      : !data.prospect ? '섭외자 이름을 입력하세요.'
+      : data.contact && data.contact.length !== 4 ? '연락처는 끝 4자리 숫자로 입력하세요.'
+      : !data.type ? '섭외유형을 선택하세요.'
+      : !data.stage ? '전도단계를 선택하세요.'
+      : !data.next ? '다음 만남 여부를 선택하세요.' : '';
+    if (err) { $('err').textContent = err; return; }
+
+    $('err').textContent = '';
+    $('submitBtn').disabled = true;
+    $('submitBtn').textContent = '제출 중…';
+    localStorage.setItem('reporterName', data.name);
+
+    fetch('/api/report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        if (!res.ok) throw new Error(res.error || '제출 실패');
+        var reached = res.todayScore >= res.target;
+        $('doneMsg').innerHTML =
+          esc(data.name) + '님 오늘 합계 <b>' + res.todayScore + '점</b> (' + res.todayCount + '건)<br>' +
+          (res.workday ? (reached ? '🎉 오늘 목표 달성!' : '목표까지 ' + (res.target - res.todayScore) + '점 남았어요') : '') +
+          (res.late ? '<br>⚠️ 마감 이후 제출되어 지각으로 기록됩니다.' : '');
+        $('form').classList.add('hidden');
+        $('done').classList.remove('hidden');
+        window.scrollTo(0, 0);
+      })
+      .catch(function (e2) { $('err').textContent = e2.message || '네트워크 오류가 발생했습니다. 다시 시도해주세요.'; })
+      .then(function () { $('submitBtn').disabled = false; $('submitBtn').textContent = '보고 제출하기'; });
+  });
+
+  function again() {
+    ['prospect', 'contact', 'type', 'stage', 'content'].forEach(function (id) { $(id).value = ''; });
+    Array.prototype.forEach.call(document.querySelectorAll('input[name=next]'), function (r) { r.checked = false; });
+    $('done').classList.add('hidden');
+    $('form').classList.remove('hidden');
+    window.scrollTo(0, 0);
+  }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]; }); }
+</script>
+</body>
+</html>
