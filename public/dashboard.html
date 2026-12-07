@@ -315,7 +315,7 @@
     document.getElementById('sub').textContent = '마감 ' + d.deadline + ' · 일일목표 ' + d.target + '점 · 갱신 ' + d.generatedAt;
     Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === STATE.tab); });
     document.getElementById('view').innerHTML = STATE.tab === 'week' ? renderWeek(d) : STATE.tab === 'cum' ? renderCum(d) : renderHome(d);
-    document.getElementById('rules').innerHTML = renderRules(d);
+    document.getElementById('rules').innerHTML = STATE.tab === 'cum' ? renderRules(d) : '';
     document.getElementById('foot').innerHTML =
       (d.formUrl ? '<a href="' + esc(d.formUrl) + '" target="_blank">✍️ 활동 보고하러 가기</a>' : '') +
       '<div class="bye">🎄 오늘도 수고하셨습니다 🎄</div>';
