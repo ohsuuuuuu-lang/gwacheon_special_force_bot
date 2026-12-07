@@ -366,15 +366,10 @@
 
   function renderMonth(m) {
     if (!m || !m.stages.length) return '';
-    var g = m.groupRows.map(function (x) {
-      return '<tr><td class="name">' + esc(x.name) + '</td>' + m.stages.map(function (s) { return '<td>' + (x.counts[s] || 0) + '</td>'; }).join('') + '<td><b>' + x.total + '</b></td></tr>';
-    });
     var p = m.personRows.map(function (x) {
       return '<tr><td class="name">' + esc(x.name) + '</td><td>' + esc(x.group) + '</td>' + m.stages.map(function (s) { return '<td>' + (x.counts[s] || 0) + '</td>'; }).join('') + '</tr>';
     });
     return card('🎯 ' + m.month + '월 월목표 현황',
-      table(['조'].concat(m.stages.map(esc), ['합계']), g) +
-      '<div style="height:12px"></div>' +
       table(['활동자', '조'].concat(m.stages.map(esc)), p, '이번 달 실적이 아직 없습니다'), '건수', 'gold');
   }
 
