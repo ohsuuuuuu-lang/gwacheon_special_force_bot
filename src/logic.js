@@ -237,12 +237,17 @@ function findWarn_(ctx, date) {
   });
   // 그날 노방 찾기를 한 번이라도 했으면 그날은 해당 없음
   hit.forEach(m => m.forEach((ts, d) => { if ([...ts].some(t => ok.indexOf(t) >= 0)) m.delete(d); }));
+  // 그날 만남·따기·복음방(찾기 외 일일 단계)을 했으면 그날도 해당 없음
+  const other = ctx.dailyStages.filter(x => x !== stage);
+  ctx.reports.forEach(r => {
+    if (other.indexOf(r.stage) >= 0 && hit.has(r.name)) hit.get(r.name).delete(r.date);
+  });
   const out = [];
   ctx.members.forEach(mb => {
     const m = hit.get(mb.name);
     if (!m) return;
     let d = date;
-    if (!m.has(d)) d = addDays_(d, -1); // 오늘 아직 해당 보고가 없으면 어제까지 기준
+    if (!ctx.day(d).has(mb.name)) d = addDays_(d, -1); // 오늘 아직 보고가 없으면 어제까지 기준 (오늘 만남 등을 했으면 그대로 끊김)
     let n = 0;
     const used = new Set();
     for (let i = 0; i < 60 && d >= ctx.startDate; i++) {
