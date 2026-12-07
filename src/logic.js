@@ -222,6 +222,39 @@ function streak_(ctx, name, date) {
   return n;
 }
 
+/** 찾기를 지인·기타 유형으로만 이어 간 연속 평일 수 (설정: FIND_WARN_TYPES, 기본 '지인,기타') */
+function findWarn_(ctx, date) {
+  const stage = ctx.settings.FIND_WARN_STAGE || '찾기';
+  const types = splitList_(ctx.settings.FIND_WARN_TYPES || '지인,기타');
+  const hit = new Map(); // name -> Map(date -> Set(types))
+  ctx.reports.forEach(r => {
+    if (r.stage !== stage || types.indexOf(r.type) < 0 || r.date > date) return;
+    if (!hit.has(r.name)) hit.set(r.name, new Map());
+    const m = hit.get(r.name);
+    if (!m.has(r.date)) m.set(r.date, new Set());
+    m.get(r.date).add(r.type);
+  });
+  const out = [];
+  ctx.members.forEach(mb => {
+    const m = hit.get(mb.name);
+    if (!m) return;
+    let d = date;
+    if (!m.has(d)) d = addDays_(d, -1); // 오늘 아직 해당 보고가 없으면 어제까지 기준
+    let n = 0;
+    const used = new Set();
+    for (let i = 0; i < 60 && d >= ctx.startDate; i++) {
+      if (isWorkday_(d, ctx.holidays)) {
+        if (!m.has(d)) break;
+        n++;
+        m.get(d).forEach(t => used.add(t));
+      }
+      d = addDays_(d, -1);
+    }
+    if (n >= 2) out.push({ name: mb.name, group: mb.group, days: n, types: types.filter(t => used.has(t)) });
+  });
+  return out; // ctx.members 순서(1조부터 가나다순)
+}
+
 function sortKo_(a, b) { return a.name.localeCompare(b.name, 'ko'); }
 
 function computeHome_(ctx, date) {
@@ -263,6 +296,7 @@ function computeHome_(ctx, date) {
       ? memberDay.filter(x => x.score < ctx.target)
         .sort((a, b) => ctx.groups.indexOf(a.group) - ctx.groups.indexOf(b.group) || sortKo_(a, b))
       : [],
+    findWarn: findWarn_(ctx, date),
     streaks: ctx.members
       .map(m => ({ name: m.name, group: m.group, days: streak_(ctx, m.name, date) }))
       .filter(x => x.days > 0), // ctx.members 순서 그대로: 1조부터, 조 안에서는 가나다순

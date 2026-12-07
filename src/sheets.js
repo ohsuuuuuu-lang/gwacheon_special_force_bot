@@ -102,6 +102,7 @@ async function loadAll({ fresh = false } = {}) {
     date: normDate_(r[1]) || normDate_(r[0]),
     name: str(r[2]),
     group: str(r[3]),
+    type: str(r[6]),
     stage: str(r[7]),
     score: Number(r[10]) || 0,
     late: str(r[11]).toUpperCase() === 'Y',

@@ -357,6 +357,13 @@
     out += card('⚠️ 오늘 미달성자', table(['활동자', '조', '점수', '활동내역'], ut, h.workday ? '🎉 전원 달성' : '집계일이 아닙니다'),
       h.underTarget.length + '명 · 일일목표 ' + d.target + '점', 'red');
 
+    var fw = (h.findWarn || []).map(function (x) {
+      return '<tr><td class="name">' + esc(x.name) + '</td><td>' + esc(x.group) + '</td><td><b>' + x.days + '일 연속</b></td><td>' + x.types.map(function (t) { return '<span class="tag miss">' + esc(t) + '</span>'; }).join(' ') + '</td></tr>';
+    });
+    out += card('🚶 노방찾기를 시도해주세요!', table(['활동자', '조', '연속', '찾기 유형'], fw, '👍 해당자 없음') +
+      '<div class="muted" style="margin-top:10px;font-size:14px">찾기를 <b>지인·기타</b>로 평일 2일 이상 연속 보고한 사람이에요. 내일은 노방찾기로 도전해 봐요! 💪</div>',
+      fw.length ? fw.length + '명' : '', 'red');
+
     var st = h.streaks.map(function (x) { return '<tr><td class="name">' + esc(x.name) + '</td><td>' + esc(x.group) + '</td><td>' + x.days + '일</td></tr>'; });
     out += card('🕯️ 연속 미달성자', table(['활동자', '조', '연속일수'], st, '없음'), '평일 기준');
     return out;
