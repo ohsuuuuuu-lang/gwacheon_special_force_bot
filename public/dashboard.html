@@ -338,7 +338,7 @@
     out += renderMonth(d.month);
     out += card('🎁 오늘 TOP3', table(['순위', '활동자', '조', '점수', '활동내역'], top, '아직 보고가 없습니다'), '', 'red');
 
-    var gr = h.groupRank.map(function (x, i) { return '<tr><td>' + (i + 1) + '</td><td class="name">' + esc(x.name) + '</td><td><b>' + x.score + '</b></td></tr>'; });
+    var gr = h.groupRank.map(function (x, i) { return '<tr><td>' + (i + 1) + '</td><td class="name">' + esc(x.name) + '</td><td><b>' + x.score + '점</b>' + (x.max ? '<span class="muted">/' + x.max + '점</span>' : '') + '</td></tr>'; });
     var ns = '';
     if (h.workday) {
       ns = groupChips(h.notSubmitted) || '<div class="empty">🎉 전원 제출 완료</div>';

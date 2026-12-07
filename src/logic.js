@@ -255,7 +255,7 @@ function computeHome_(ctx, date) {
       .map(r => ({ name: r.name, group: r.group, score: r.score, count: r.count, counts: dailyCounts_(ctx, r.counts) })),
     groupRank: Object.keys(groupScore)
       .filter(g => g !== '미분류' || groupScore[g] > 0)
-      .map(g => ({ name: g, score: groupScore[g] }))
+      .map(g => ({ name: g, score: groupScore[g], max: ctx.members.filter(m => m.group === g).length * ctx.target }))
       .sort((a, b) => b.score - a.score),
     notSubmitted: workday ? memberDay.filter(x => !x.submitted) : [],
     late: rows.filter(r => !r.onTime).map(r => ({ name: r.name, group: r.group })),
