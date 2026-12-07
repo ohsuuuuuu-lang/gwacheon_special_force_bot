@@ -265,8 +265,7 @@ function computeHome_(ctx, date) {
       : [],
     streaks: ctx.members
       .map(m => ({ name: m.name, group: m.group, days: streak_(ctx, m.name, date) }))
-      .filter(x => x.days > 0)
-      .sort((a, b) => b.days - a.days || sortKo_(a, b)),
+      .filter(x => x.days > 0), // ctx.members 순서 그대로: 1조부터, 조 안에서는 가나다순
   };
 }
 
