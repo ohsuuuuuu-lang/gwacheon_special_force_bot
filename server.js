@@ -8,6 +8,7 @@
  *  POST /api/report       보고 제출 → 구글 시트 '보고' 탭
  *  GET  /api/dashboard    대시보드 데이터
  *  GET  /admin/preview    (ADMIN_KEY 필요) 오늘 보낼 메시지 미리보기
+ *  GET  /admin/celebrate  (ADMIN_KEY 필요) 월목표 축하 다시 보내기 (?date=, &send=1)
  *  GET  /admin/test-send  (ADMIN_KEY 필요) 텔레그램 연결 테스트
  *
  * 텔레그램 자동 발송: 1분마다 확인 (평일 아침 링크 · 리마인드 · 마감 결과, 주간보고)
@@ -191,6 +192,31 @@ app.get('/admin/test-send', requireAdmin, async (req, res) => {
     const { ctx } = await getCtx();
     await tg(ctx.settings, '✅ 특전대 보고봇(Railway) 연결 테스트입니다.');
     res.send('sent');
+  } catch (err) { res.status(500).send(err.message); }
+});
+
+// 지난 월목표 보고 축하 다시 보내기: ?date=YYYY-MM-DD (기본 오늘), &send=1 이면 발송 (없으면 미리보기)
+app.get('/admin/celebrate', requireAdmin, async (req, res) => {
+  try {
+    const { ctx, data } = await getCtx({ fresh: true });
+    const date = isDate(req.query.date) ? req.query.date : ctx.now.date;
+    const monthly = new Set(ctx.monthlyStages);
+    const targets = ctx.reports.filter(r => r.date === date && monthly.has(r.stage));
+    const out = [];
+    for (let i = 0; i < targets.length; i++) {
+      const r = targets[i];
+      const key = 'celebrate_' + date + '_' + r.name + '_' + r.stage + '_' + i;
+      const text = L.msgCelebrate_(ctx, { name: r.name, group: r.group, stage: r.stage, date });
+      if (data.sent.has(key)) { out.push('[이미 보냄] ' + r.name + ' ' + r.stage); continue; }
+      if (req.query.send === '1') {
+        await tg(ctx.settings, text);
+        await sheets.markSent(key, L.fmtKST(new Date(), 'full'));
+        out.push('[발송 완료] ' + r.name + ' ' + r.stage);
+      } else {
+        out.push('[미리보기]\n' + text);
+      }
+    }
+    res.type('text/plain; charset=utf-8').send(out.length ? out.join('\n\n') : date + ' 에 월목표 단계 보고가 없습니다.');
   } catch (err) { res.status(500).send(err.message); }
 });
 
