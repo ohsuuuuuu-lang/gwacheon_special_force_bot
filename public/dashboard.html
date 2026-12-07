@@ -328,7 +328,7 @@
 
     var s = h.stats;
     out += card('⭐ 전체통계', '<div class="stats">' +
-      stat('오늘 활동자', s.active, '/' + s.members) + stat('총 점수', s.total) + stat('평균 점수', s.avg) + stat('오늘 달성자', s.achievers) +
+      stat('오늘 활동자', s.active + '명', '/' + s.members + '명') + stat('총 점수', s.total + '점') + stat('평균 점수', s.avg + '점') + stat('오늘 달성자', s.achievers + '명') +
       '</div>');
 
     var medals = ['🥇', '🥈', '🥉'];
