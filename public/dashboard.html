@@ -335,6 +335,7 @@
     var top = h.top3.map(function (x, i) {
       return '<tr><td class="medal">' + medals[i] + '</td><td class="name">' + esc(x.name) + '</td><td>' + esc(x.group) + '</td><td><b>' + x.score + '점</b></td><td>' + pills(ds, x.counts) + '</td></tr>';
     });
+    out += renderMonth(d.month);
     out += card('🎁 오늘 TOP3', table(['순위', '활동자', '조', '점수', '활동내역'], top, '아직 보고가 없습니다'), '', 'red');
 
     var gr = h.groupRank.map(function (x, i) { return '<tr><td>' + (i + 1) + '</td><td class="name">' + esc(x.name) + '</td><td><b>' + x.score + '</b></td></tr>'; });
@@ -357,9 +358,7 @@
       h.underTarget.length + '명 · 일일목표 ' + d.target + '점', 'red');
 
     var st = h.streaks.map(function (x) { return '<tr><td class="name">' + esc(x.name) + '</td><td>' + esc(x.group) + '</td><td>' + x.days + '일</td></tr>'; });
-    out += '<div class="grid2">' +
-      card('🕯️ 연속 미달성자', table(['활동자', '조', '연속일수'], st, '없음'), '평일 기준') +
-      renderMonth(d.month) + '</div>';
+    out += card('🕯️ 연속 미달성자', table(['활동자', '조', '연속일수'], st, '없음'), '평일 기준');
     return out;
   }
   function stat(k, v, small) { return '<div class="stat"><div class="k">' + k + '</div><div class="v">' + v + (small ? '<small>' + small + '</small>' : '') + '</div></div>'; }
