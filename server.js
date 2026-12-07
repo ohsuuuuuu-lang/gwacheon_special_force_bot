@@ -68,8 +68,8 @@ const DASH_HTML = fs.readFileSync(path.join(__dirname, 'public', 'dashboard.html
 app.get('/', (req, res) => res.type('html').send(FORM_HTML));
 
 app.get('/dashboard', async (req, res) => {
-  let theme = 'cream';
-  try { const { data } = await getCtx(); theme = THEMES[String(data.settings.THEME || '1').trim()] || 'cream'; } catch (e) { /* 기본 테마 */ }
+  let theme = 'plaid';
+  try { const { data } = await getCtx(); theme = THEMES[String(data.settings.THEME || '3').trim()] || 'plaid'; } catch (e) { /* 기본 테마 */ }
   const init = {
     date: isDate(req.query.date) ? req.query.date : '',
     tab: ['home', 'week', 'cum'].indexOf(req.query.tab) >= 0 ? req.query.tab : 'home',
@@ -148,7 +148,7 @@ app.get('/api/dashboard', async (req, res) => {
     const date = isDate(req.query.date) ? req.query.date : ctx.now.date;
     const out = L.computeDashboard_(ctx, date);
     out.formUrl = PUBLIC_URL ? PUBLIC_URL + '/' : '/';
-    out.theme = THEMES[String(data.settings.THEME || '1').trim()] || 'cream';
+    out.theme = THEMES[String(data.settings.THEME || '3').trim()] || 'plaid';
     res.json(out);
   } catch (err) {
     console.error('대시보드 오류:', err);
