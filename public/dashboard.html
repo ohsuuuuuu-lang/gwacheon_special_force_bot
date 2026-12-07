@@ -361,7 +361,7 @@
       return '<tr><td class="name">' + esc(x.name) + '</td><td>' + esc(x.group) + '</td><td><b>' + x.days + '일 연속</b></td><td>' + x.types.map(function (t) { return '<span class="tag miss">' + esc(t) + '</span>'; }).join(' ') + '</td></tr>';
     });
     out += card('🚶 노방찾기를 시도해주세요!', table(['활동자', '조', '연속', '찾기 유형'], fw, '👍 해당자 없음') +
-      '<div class="muted" style="margin-top:10px;font-size:14px">찾기를 <b>지인·기타</b>로 평일 2일 이상 연속 보고한 사람이에요. 내일은 노방찾기로 도전해 봐요! 💪</div>',
+      '<div class="muted" style="margin-top:10px;font-size:14px">찾기를 <b>노방 외</b>(지인·온라인·기타)로만 평일 2일 이상 연속 보고한 사람이에요. 내일은 노방찾기로 도전해 봐요! 💪</div>',
       fw.length ? fw.length + '명' : '', 'red');
 
     var st = h.streaks.map(function (x) { return '<tr><td class="name">' + esc(x.name) + '</td><td>' + esc(x.group) + '</td><td>' + x.days + '일</td></tr>'; });

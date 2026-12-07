@@ -222,18 +222,21 @@ function streak_(ctx, name, date) {
   return n;
 }
 
-/** 찾기를 지인·기타 유형으로만 이어 간 연속 평일 수 (설정: FIND_WARN_TYPES, 기본 '지인,기타') */
+/** 찾기를 노방이 아닌 유형(지인·온라인·기타 등)으로 이어 간 연속 평일 수 (설정: FIND_OK_TYPES, 기본 '노방') */
 function findWarn_(ctx, date) {
   const stage = ctx.settings.FIND_WARN_STAGE || '찾기';
-  const types = splitList_(ctx.settings.FIND_WARN_TYPES || '지인,기타');
+  const ok = splitList_(ctx.settings.FIND_OK_TYPES || '노방');
+  const types = splitList_(ctx.settings.TYPE_OPTIONS).filter(t => ok.indexOf(t) < 0);
   const hit = new Map(); // name -> Map(date -> Set(types))
   ctx.reports.forEach(r => {
-    if (r.stage !== stage || types.indexOf(r.type) < 0 || r.date > date) return;
+    if (r.stage !== stage || !r.type || r.date > date) return;
     if (!hit.has(r.name)) hit.set(r.name, new Map());
     const m = hit.get(r.name);
     if (!m.has(r.date)) m.set(r.date, new Set());
     m.get(r.date).add(r.type);
   });
+  // 그날 노방 찾기를 한 번이라도 했으면 그날은 해당 없음
+  hit.forEach(m => m.forEach((ts, d) => { if ([...ts].some(t => ok.indexOf(t) >= 0)) m.delete(d); }));
   const out = [];
   ctx.members.forEach(mb => {
     const m = hit.get(mb.name);
@@ -250,7 +253,7 @@ function findWarn_(ctx, date) {
       }
       d = addDays_(d, -1);
     }
-    if (n >= 2) out.push({ name: mb.name, group: mb.group, days: n, types: types.filter(t => used.has(t)) });
+    if (n >= 2) out.push({ name: mb.name, group: mb.group, days: n, types: types.filter(t => used.has(t)).concat([...used].filter(t => types.indexOf(t) < 0)) });
   });
   return out; // ctx.members 순서(1조부터 가나다순)
 }
