@@ -450,10 +450,27 @@ function weekStart_(s) { const w = dow_(s); return addDays_(s, w === 0 ? -6 : 1 
 function isWorkday_(s, holidays) { const w = dow_(s); return w >= 1 && w <= 5 && !(holidays && holidays.has(s)); }
 function labelDate_(s) { const d = s2d_(s); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate() + '(' + WEEKDAYS[d.getUTCDay()] + ')'; }
 
+/** 월목표 단계(신카접수·수신서작성·센터등록 등) 제출 즉시 축하 메시지 */
+function msgCelebrate_(ctx, r) {
+  const icon = /수신서/.test(r.stage) ? '📜' : /센터/.test(r.stage) ? '⛪' : /신카/.test(r.stage) ? '💌' : '🌟';
+  const month = r.date.slice(0, 7);
+  const teamCount = ctx.reports.filter(x => x.stage === r.stage && x.date.slice(0, 7) === month).length;
+  const mineCount = ctx.reports.filter(x => x.stage === r.stage && x.name === r.name && x.date.slice(0, 7) === month).length;
+  const lines = [
+    '🎉🎄 <b>축하합니다!</b> 🎄🎉',
+    '',
+    icon + ' ' + esc_(r.group) + ' <b>' + esc_(r.name) + '</b>님 <b>' + esc_(r.stage) + '</b> 완료!',
+    '',
+    '✨ 이번 달 특전대 ' + esc_(r.stage) + ' ' + teamCount + '건째' + (mineCount > 1 ? ' (' + esc_(r.name) + '님 ' + mineCount + '번째)' : ''),
+    '모두 함께 축하해 주세요 👏👏',
+  ];
+  return lines.join('\n');
+}
+
 module.exports = {
   TZ, WEEKDAYS, fmtKST,
   buildCtx_, computeDashboard_, computeHome_, computeWeek_, computeMonth_,
-  msgMorning_, msgRemind_, msgDeadline_, msgWeekly_, weeklyTarget_,
+  msgMorning_, msgRemind_, msgDeadline_, msgWeekly_, msgCelebrate_, weeklyTarget_,
   isWorkday_, dow_, addDays_, labelDate_, normDate_, normHM_, minutes_, splitList_,
   todayStr_, nowHM_,
 };

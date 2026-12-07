@@ -54,6 +54,8 @@ async function tg(settings, text) {
   if (!res.ok) throw new Error('텔레그램 발송 실패: ' + res.status + ' ' + (await res.text()));
 }
 
+const celebrated = new Set(); // 같은 보고 중복 제출 시 축하 중복 방지
+
 const isDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
 
 /* ---------- 웹 ---------- */
@@ -134,6 +136,17 @@ app.post('/api/report', async (req, res) => {
     await sheets.appendReport([L.fmtKST(now, 'full'), date, name, member.group, prospect, contact, type, stage, next, content, st.score, late ? 'Y' : '']);
 
     const after = (await getCtx({ fresh: true })).ctx;
+
+    // 월목표 단계(신카접수·수신서작성·센터등록 등)는 즉시 단톡방에 축하 메시지
+    if (st.monthly) {
+      const key = [date, name, stage, prospect, contact].join('|');
+      if (!celebrated.has(key)) {
+        celebrated.add(key);
+        tg(after.settings, L.msgCelebrate_(after, { name, group: member.group, stage, date }))
+          .then(() => console.log('🎉 축하 메시지 발송:', name, stage))
+          .catch(e => { celebrated.delete(key); console.error('축하 메시지 실패:', e.message); });
+      }
+    }
     const mine = after.day(date).get(name) || { score: st.score, count: 1 };
     res.json({ ok: true, score: st.score, todayScore: mine.score, todayCount: mine.count, target: after.target, late, workday });
   } catch (err) {
