@@ -454,8 +454,10 @@ function labelDate_(s) { const d = s2d_(s); return (d.getUTCMonth() + 1) + '/' +
 function msgCelebrate_(ctx, r) {
   const icon = /수신서/.test(r.stage) ? '📜' : /센터/.test(r.stage) ? '⛪' : /신카/.test(r.stage) ? '💌' : '🌟';
   const month = r.date.slice(0, 7);
-  const teamCount = ctx.reports.filter(x => x.stage === r.stage && x.date.slice(0, 7) === month).length;
-  const mineCount = ctx.reports.filter(x => x.stage === r.stage && x.name === r.name && x.date.slice(0, 7) === month).length;
+  // r.upto 가 있으면 그 보고까지만 센다 (지난 보고 축하를 다시 보낼 때 "몇 건째"가 맞도록)
+  const pool = ctx.reports.slice(0, r.upto != null ? r.upto + 1 : ctx.reports.length);
+  const teamCount = pool.filter(x => x.stage === r.stage && x.date.slice(0, 7) === month).length;
+  const mineCount = pool.filter(x => x.stage === r.stage && x.name === r.name && x.date.slice(0, 7) === month).length;
   const lines = [
     '🎉🎄 <b>축하합니다!</b> 🎄🎉',
     '',

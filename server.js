@@ -199,14 +199,21 @@ app.get('/admin/test-send', requireAdmin, async (req, res) => {
 app.get('/admin/celebrate', requireAdmin, async (req, res) => {
   try {
     const { ctx, data } = await getCtx({ fresh: true });
+    // ?month=2026-12 이면 그 달 전체, 아니면 ?date= (기본 오늘)
+    const month = /^\d{4}-\d{2}$/.test(req.query.month || '') ? req.query.month : '';
     const date = isDate(req.query.date) ? req.query.date : ctx.now.date;
     const monthly = new Set(ctx.monthlyStages);
-    const targets = ctx.reports.filter(r => r.date === date && monthly.has(r.stage));
+    const targets = [];
+    ctx.reports.forEach((r, idx) => {
+      if (monthly.has(r.stage) && (month ? r.date.slice(0, 7) === month : r.date === date)) targets.push(Object.assign({ idx }, r));
+    });
+    const seen = {};
     const out = [];
-    for (let i = 0; i < targets.length; i++) {
-      const r = targets[i];
-      const key = 'celebrate_' + date + '_' + r.name + '_' + r.stage + '_' + i;
-      const text = L.msgCelebrate_(ctx, { name: r.name, group: r.group, stage: r.stage, date });
+    for (const r of targets) {
+      const base = 'celebrate_' + r.date + '_' + r.name + '_' + r.stage;
+      seen[base] = (seen[base] || 0);
+      const key = base + '_' + seen[base]++;
+      const text = L.msgCelebrate_(ctx, { name: r.name, group: r.group, stage: r.stage, date: r.date, upto: r.idx });
       if (data.sent.has(key)) { out.push('[이미 보냄] ' + r.name + ' ' + r.stage); continue; }
       if (req.query.send === '1') {
         await tg(ctx.settings, text);
@@ -216,7 +223,7 @@ app.get('/admin/celebrate', requireAdmin, async (req, res) => {
         out.push('[미리보기]\n' + text);
       }
     }
-    res.type('text/plain; charset=utf-8').send(out.length ? out.join('\n\n') : date + ' 에 월목표 단계 보고가 없습니다.');
+    res.type('text/plain; charset=utf-8').send(out.length ? out.join('\n\n') : (month || date) + ' 에 월목표 단계 보고가 없습니다.');
   } catch (err) { res.status(500).send(err.message); }
 });
 
