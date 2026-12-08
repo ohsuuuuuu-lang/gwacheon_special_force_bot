@@ -118,6 +118,8 @@ async function loadAll({ fresh = false } = {}) {
     date: normDate_(r[1]) || normDate_(r[0]),
     name: str(r[2]),
     group: str(r[3]),
+    prospect: str(r[4]),
+    contact: str(r[5]),
     type: str(r[6]),
     stage: str(r[7]),
     score: Number(r[10]) || 0,
@@ -194,7 +196,7 @@ async function appendReport(row) {
   await appendRowsA(SHEET.REPORTS, [row.slice(0, REPORT_COLS)]);
   // 방금 쓴 줄을 캐시에 바로 넣어 둡니다 (시트를 곧바로 다시 읽으면 가끔 새 줄이 늦게 보여서)
   if (cache) {
-    cache.data.reports.push({ id: str(row[12]), at: str(row[0]), date: str(row[1]), name: str(row[2]), group: str(row[3]),
+    cache.data.reports.push({ id: str(row[12]), at: str(row[0]), date: str(row[1]), name: str(row[2]), group: str(row[3]), prospect: str(row[4]), contact: str(row[5]),
       type: str(row[6]), stage: str(row[7]), score: Number(row[10]) || 0, late: str(row[11]).toUpperCase() === 'Y' });
     cache.at = Date.now();
   }

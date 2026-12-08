@@ -178,6 +178,8 @@ app.post('/api/report', async (req, res) => {
     const types = L.splitList_(ctx.settings.TYPE_OPTIONS);
     if (types.length && types.indexOf(type) < 0) throw new Error('섭외유형을 선택하세요.');
     if (['예', '아니오'].indexOf(next) < 0) throw new Error('다음 만남 여부를 선택하세요.');
+    const dup = L.findDuplicate_(ctx, name, stage, prospect, contact);
+    if (dup) throw new Error('⚠️ 중복 보고예요: ' + prospect + ' 님은 ' + L.labelDate_(dup.date) + '에 이미 ' + stage + '로 보고했어요.');
 
     const now = new Date();
     const date = L.fmtKST(now, 'date');

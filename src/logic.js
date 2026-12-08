@@ -619,6 +619,18 @@ function computeAttendDashboard_(ctx, date) {
 
 /* ---------- 내 현황 (개인 페이지) ---------- */
 
+/** 같은 활동자가 같은 섭외자를 같은 단계(찾기·따기 등)로 이미 보고했는지. 있으면 그 보고, 없으면 null
+ *  설정 DUP_STAGES (기본 '찾기,따기'). 연락처가 둘 다 적혀 있고 다르면 다른 사람으로 봅니다. */
+function findDuplicate_(ctx, name, stage, prospect, contact) {
+  const stages = splitList_(ctx.settings.DUP_STAGES || '찾기,따기');
+  if (stages.indexOf(stage) < 0) return null;
+  const norm = v => String(v || '').replace(/\s+/g, '');
+  const p = norm(prospect);
+  if (!p) return null;
+  return ctx.reports.filter(r => r.name === name && r.stage === stage && norm(r.prospect) === p &&
+    !(contact && r.contact && String(r.contact) !== String(contact)))[0] || null;
+}
+
 function computeMe_(ctx, name, date) {
   const m = ctx.members.filter(x => x.name === name)[0];
   if (!m) return null;
@@ -809,6 +821,7 @@ function msgCelebrate_(ctx, r) {
 }
 
 module.exports = {
+  findDuplicate_,
   TZ, WEEKDAYS, fmtKST,
   buildCtx_, computeDashboard_, computeHome_, computeWeek_, computeMonth_,
   msgMorning_, msgRemind_, msgDeadline_, msgWeekly_, msgCelebrate_, msgMonthly_, computeMe_, msgAttendLink_, msgAttendNudge_, msgAttendClose_, computeAttend_, computeAttendDashboard_, lastAttendDay_, isAttendDay_, ATTEND_STATUS, weeklyTarget_,
