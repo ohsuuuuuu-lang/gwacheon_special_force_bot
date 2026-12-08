@@ -145,8 +145,8 @@ app.get('/api/config', async (req, res) => {
       // 전도단계별 안내 문구: 설정 탭 NOTICE_<단계> (예: NOTICE_만남). 기본은 만남 사진보고 안내
       stageNotices: Object.assign({
         '만남': '📸 반드시 사진보고 해주세요.\n사진보고 미완료시 수치보고가 안됩니다.',
-        '따기': '🗣️ 대장님에게 반드시 피드백 진행해주세요.',
-        '복음방': '🗣️ 대장님에게 반드시 피드백 진행해주세요.',
+        '따기': '🗣️ 대장님과 반드시 피드백 진행해주시고\n창에 바로 후속 반응 올려주세요.',
+        '복음방': '🗣️ 대장님과 반드시 피드백 진행해주시고\n창에 바로 후속 반응 올려주세요.',
       },
         Object.keys(ctx.settings).filter(k => k.indexOf('NOTICE_') === 0)
           .reduce((o, k) => { o[k.slice(7)] = ctx.settings[k]; return o; }, {})),
