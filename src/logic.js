@@ -20,8 +20,6 @@ function fmtKST(d, kind) {
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
 /** 기본 공휴일 (시트 '휴일' 탭에 적은 날짜와 합쳐서 씀). 그 밖의 공휴일은 휴일 탭에 추가 */
-// 2026-12-08까지의 일일목표 (12/9부터는 설정 탭 TARGET_SCORE)
-const OLD_TARGET = 6, OLD_TARGET_UNTIL = '2026-12-09';
 const BUILTIN_HOLIDAYS = ['2026-12-25', '2027-01-01'];
 
 function esc_(s) {
@@ -156,8 +154,7 @@ function buildCtx_(data) {
   const stageScore = new Map(data.stages.map(x => [x.name, x.score]));
   const memberGroup = new Map(data.members.map(m => [m.name, m.group]));
   const startDate = normDate_(s.START_DATE) || '2000-01-01';
-  // 일일목표는 날짜별로. 설정 TARGET_HISTORY('2026-12-01=6, 2026-12-09=3' — 그 날짜부터 적용)가 있으면 그것,
-  // 없으면 2026-12-08까지는 6점, 그 뒤는 설정 탭 TARGET_SCORE
+  // 일일목표: 설정 탭 TARGET_SCORE (모든 날짜). 날짜별로 다르게 하려면 TARGET_HISTORY('2026-12-01=6, 2026-12-09=3' — 그 날짜부터 적용)
   const curTarget = Number(s.TARGET_SCORE) || 0;
   const targetHist = String(s.TARGET_HISTORY || '').split(/[,\n]/).map(x => x.split('='))
     .filter(x => normDate_(x[0]) && String(x[1] || '').trim()).map(x => [normDate_(x[0]), Number(x[1]) || 0])
@@ -168,7 +165,7 @@ function buildCtx_(data) {
       targetHist.forEach(h => { if (h[0] <= d) t = h[1]; });
       return t;
     }
-    return d < OLD_TARGET_UNTIL ? OLD_TARGET : curTarget;
+    return curTarget;
   }
 
   const reports = data.reports
