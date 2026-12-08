@@ -503,6 +503,53 @@ function computeAttendCum_(ctx) {
   return { days: dates.length, rows: rows };
 }
 
+/** 날짜 이전(포함)의 가장 가까운 출결일 */
+function lastAttendDay_(ctx, date) {
+  let d = date;
+  for (let i = 0; i < 30; i++) { if (isAttendDay_(ctx, d)) return d; d = addDays_(d, -1); }
+  return date;
+}
+
+/** 연속 지각 / 연속 결석 (출결일 기준, 2회 이상). 그날 아직 체크 전이면 직전 출결일부터 */
+function computeAttendStreaks_(ctx, date) {
+  const days = [];
+  let d = date;
+  for (let i = 0; i < 400 && d >= ctx.startDate && days.length < 60; i++) {
+    if (isAttendDay_(ctx, d)) days.push(d);
+    d = addDays_(d, -1);
+  }
+  const recs = days.map(x => attendOf_(ctx, x));
+  const out = { late: [], absent: [] };
+  ctx.members.forEach(m => {
+    let i = 0;
+    if (days[0] === date && !recs[0].has(m.name)) i = 1;
+    const first = recs[i] && recs[i].get(m.name);
+    if (!first || (first.status !== '지각' && first.status !== '결석')) return;
+    const st = first.status, ds = [];
+    for (; i < days.length; i++) {
+      const r = recs[i].get(m.name);
+      if (!r || r.status !== st) break;
+      ds.push({ date: days[i], label: labelDate_(days[i]), reason: r.reason });
+    }
+    if (ds.length >= 2) out[st === '지각' ? 'late' : 'absent'].push({ name: m.name, group: m.group, days: ds.length, dates: ds });
+  });
+  return out;
+}
+
+/** 이번 달 출결표 (사람 × 출결일) */
+function computeAttendMonth_(ctx, date) {
+  const month = date.slice(0, 7);
+  const dates = [];
+  let d = month + '-01';
+  while (d.slice(0, 7) === month && d <= ctx.now.date) { if (isAttendDay_(ctx, d) && d >= ctx.startDate) dates.push(d); d = addDays_(d, 1); }
+  const recs = dates.map(x => attendOf_(ctx, x));
+  return {
+    month: Number(month.slice(5)),
+    dates: dates.map(x => ({ date: x, label: labelDate_(x) })),
+    rows: ctx.members.map(m => ({ name: m.name, group: m.group, cells: recs.map(r => (r.get(m.name) || {}).status || '') })),
+  };
+}
+
 function msgAttendLink_(ctx, date) {
   const url = ctx.settings.ATTEND_URL || '';
   return [
@@ -522,13 +569,36 @@ function msgAttendClose_(ctx, date) {
     '출석 ' + c.출석 + ' · 지각 ' + c.지각 + ' · 결석 ' + c.결석 + (c.미체크 ? ' · 미체크 ' + c.미체크 : '')];
   if (a.late.length) lines.push('', '⏰ 지각: ' + a.late.map(x => esc_(x.name)).join(', '));
   if (a.absent.length) lines.push('', '🙅 결석: ' + a.absent.map(x => esc_(x.name)).join(', '));
+  const sk = computeAttendStreaks_(ctx, date);
+  if (sk.late.length || sk.absent.length) {
+    lines.push('', '🔁 <b>연속</b>');
+    sk.late.forEach(x => lines.push('• ' + esc_(x.name) + ' 지각 ' + x.days + '회 연속'));
+    sk.absent.forEach(x => lines.push('• ' + esc_(x.name) + ' 결석 ' + x.days + '회 연속'));
+  }
   if (a.uncheckedGroups.length) {
     lines.push('', '❗ <b>출결 미체크</b>');
     a.groups.filter(g => g.checked < g.total).forEach(g =>
       lines.push('• ' + esc_(g.name) + ' 조장님: ' + g.rows.filter(x => !x.status).map(x => esc_(x.name)).join(', ')));
-    if (ctx.settings.ATTEND_URL) lines.push('', '👉 ' + ctx.settings.ATTEND_URL);
+    if (ctx.settings.ATTEND_URL) lines.push('', '👉 체크: ' + ctx.settings.ATTEND_URL);
   }
+  if (ctx.settings.ATTEND_URL) lines.push('', '📊 출결 대시보드: ' + ctx.settings.ATTEND_URL + '/dashboard');
   return lines.join('\n');
+}
+
+function computeAttendDashboard_(ctx, date) {
+  return {
+    mode: 'attend',
+    date: date,
+    label: labelDate_(date),
+    today: ctx.now.date,
+    days: ctx.attendDays.map(d => WEEKDAYS[d]),
+    attendDays: ctx.attendDays,
+    attend: computeAttend_(ctx, date),
+    streaks: computeAttendStreaks_(ctx, date),
+    month: computeAttendMonth_(ctx, date),
+    cum: computeAttendCum_(ctx),
+    generatedAt: ctx.now.date + ' ' + ctx.now.hm,
+  };
 }
 
 function computeDashboard_(ctx, date) {
@@ -545,8 +615,6 @@ function computeDashboard_(ctx, date) {
     month: computeMonth_(ctx, date),
     week: computeWeek_(ctx, date),
     cum: computeCumulative_(ctx),
-    attend: computeAttend_(ctx, date),
-    attendCum: computeAttendCum_(ctx),
     generatedAt: ctx.now.date + ' ' + ctx.now.hm,
   };
 }
@@ -611,7 +679,7 @@ function msgCelebrate_(ctx, r) {
 module.exports = {
   TZ, WEEKDAYS, fmtKST,
   buildCtx_, computeDashboard_, computeHome_, computeWeek_, computeMonth_,
-  msgMorning_, msgRemind_, msgDeadline_, msgWeekly_, msgCelebrate_, msgAttendLink_, msgAttendClose_, computeAttend_, isAttendDay_, ATTEND_STATUS, weeklyTarget_,
+  msgMorning_, msgRemind_, msgDeadline_, msgWeekly_, msgCelebrate_, msgAttendLink_, msgAttendClose_, computeAttend_, computeAttendDashboard_, lastAttendDay_, isAttendDay_, ATTEND_STATUS, weeklyTarget_,
   isWorkday_, dow_, addDays_, labelDate_, normDate_, normHM_, minutes_, splitList_,
   todayStr_, nowHM_,
 };

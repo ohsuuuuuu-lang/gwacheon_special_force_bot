@@ -8,6 +8,7 @@
  *  POST /api/report       보고 제출 → 구글 시트 '보고' 탭
  *  GET  /api/dashboard    대시보드 데이터
  *  GET  /attend           출결 체크 (조장용, 월·수·금)
+ *  GET  /attend/dashboard 출결 대시보드 (?date=&tab=home|month|cum)
  *  GET  /api/attend       오늘 출결 현황
  *  POST /api/attend       출결 저장 → 구글 시트 '출결' 탭
  *  GET  /admin/preview    (ADMIN_KEY 필요) 오늘 보낼 메시지 미리보기
@@ -76,18 +77,24 @@ const DASH_HTML = fs.readFileSync(path.join(__dirname, 'public', 'dashboard.html
 app.get('/', (req, res) => res.type('html').send(FORM_HTML));
 app.get('/attend', (req, res) => res.type('html').send(ATTEND_HTML));
 
-app.get('/dashboard', async (req, res) => {
-  let theme = 'plaid';
-  try { const { data } = await getCtx(); theme = THEMES[String(data.settings.THEME || '3').trim()] || 'plaid'; } catch (e) { /* 기본 테마 */ }
-  const init = {
-    date: isDate(req.query.date) ? req.query.date : '',
-    tab: ['home', 'week', 'cum'].indexOf(req.query.tab) >= 0 ? req.query.tab : 'home',
-    theme,
+function sendDashboard(mode) {
+  return async (req, res) => {
+    let theme = 'plaid';
+    try { const { data } = await getCtx(); theme = THEMES[String(data.settings.THEME || '3').trim()] || 'plaid'; } catch (e) { /* 기본 테마 */ }
+    const tabs = mode === 'attend' ? ['home', 'month', 'cum'] : ['home', 'week', 'cum'];
+    const init = {
+      mode,
+      date: isDate(req.query.date) ? req.query.date : '',
+      tab: tabs.indexOf(req.query.tab) >= 0 ? req.query.tab : 'home',
+      theme,
+    };
+    res.type('html').send(DASH_HTML
+      .replace('__INIT_JSON__', JSON.stringify(init).replace(/</g, '\\u003c'))
+      .replace('__THEME__', theme));
   };
-  res.type('html').send(DASH_HTML
-    .replace('__INIT_JSON__', JSON.stringify(init).replace(/</g, '\\u003c'))
-    .replace('__THEME__', theme));
-});
+}
+app.get('/dashboard', sendDashboard('report'));
+app.get('/attend/dashboard', sendDashboard('attend'));
 
 app.get('/api/config', async (req, res) => {
   try {
@@ -211,7 +218,9 @@ app.get('/api/dashboard', async (req, res) => {
   try {
     const { ctx, data } = await getCtx();
     const date = isDate(req.query.date) ? req.query.date : ctx.now.date;
-    const out = L.computeDashboard_(ctx, date);
+    const out = req.query.mode === 'attend'
+      ? L.computeAttendDashboard_(ctx, isDate(req.query.date) ? req.query.date : L.lastAttendDay_(ctx, ctx.now.date))
+      : L.computeDashboard_(ctx, date);
     out.formUrl = PUBLIC_URL ? PUBLIC_URL + '/' : '/';
     out.theme = THEMES[String(data.settings.THEME || '3').trim()] || 'plaid';
     res.json(out);
@@ -303,7 +312,7 @@ async function tick() {
       jobs.push(['deadline', ctx.deadline, () => L.msgDeadline_(ctx, today)]);
     }
     if (L.isAttendDay_(ctx, today)) {
-      jobs.push(['attend_link', s.ATTEND_LINK_TIME || ctx.attendTime, () => L.msgAttendLink_(ctx, today)]);
+      jobs.push(['attend_link', s.ATTEND_LINK_TIME || '09:20', () => L.msgAttendLink_(ctx, today)]);
       jobs.push(['attend_close', ctx.attendDeadline, () => L.msgAttendClose_(ctx, today)]);
     }
     const wd = L.WEEKDAYS.indexOf(String(s.WEEKLY_DAY || '토').trim().charAt(0));

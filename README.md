@@ -8,6 +8,7 @@ GitHub `main` 에 push 하면 Railway 가 자동으로 다시 배포합니다.
 | `/` | 보고 폼 |
 | `/dashboard` | 대시보드 (Home / 주간현황 / 누적현황) · `?date=2026-12-07&tab=week` |
 | `/attend` | 출결 체크 (조장용, 월·수·금) → 시트 `출결` 탭 |
+| `/attend/dashboard` | 출결 대시보드 (출결 / 월별 / 누적, 연속 지각·결석) |
 | `/admin/preview?key=ADMIN_KEY` | 오늘 보낼 텔레그램 메시지 미리보기 |
 | `/admin/test-send?key=ADMIN_KEY` | 텔레그램 연결 테스트 |
 
@@ -18,8 +19,8 @@ GitHub `main` 에 push 하면 Railway 가 자동으로 다시 배포합니다.
 | 평일 21:00, 22:30 | 미제출자 명단 (전원 제출 시 생략) | `REMIND_TIMES` |
 | 평일 23:00 | 마감 결과: 미제출 · 미달성(단계별 건수) · TOP3 · 대시보드 링크 | `DEADLINE` |
 | 토 09:00 | 주간보고 (지난 월~금) | `WEEKLY_DAY`, `WEEKLY_TIME` |
-| 월·수·금 09:30 | 조장님께 출결 체크 링크 | `ATTEND_DAYS`, `ATTEND_TIME`, `ATTEND_LINK_TIME` |
-| 월·수·금 10:00 | 출결 결과 (지각·결석 명단, 미체크 조) — 결석 사유는 대시보드에만 | `ATTEND_DEADLINE` |
+| 월·수·금 09:20 | 조장님께 출결 체크 링크 (지각 기준 09:30) | `ATTEND_DAYS`, `ATTEND_LINK_TIME`, `ATTEND_TIME` |
+| 월·수·금 10:00 | 출결 결과 (지각·결석 명단, 연속 지각·결석, 미체크 조) — 결석 사유는 대시보드에만 | `ATTEND_DEADLINE` |
 | 월목표 단계 제출 즉시 | 축하 메시지 (신카접수·수신서작성·센터등록) | 전도단계 탭 `구분`=월 |
 
 - 1분마다 확인합니다. 보낸 기록은 시트의 숨김 탭 `발송기록` 에 남아 재시작해도 두 번 보내지 않습니다.

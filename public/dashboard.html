@@ -203,7 +203,7 @@
   <div class="xmas-lights" aria-hidden="true"></div>
   <header>
     <div class="lights">🎄 ⭐ 🔔 🎁 ❄️</div>
-    <h1>신학 선봉 특전대활동 대시보드</h1>
+    <h1 id="title">신학 선봉 특전대활동 대시보드</h1>
     <div class="sub" id="sub">불러오는 중…</div>
   </header>
 
@@ -215,7 +215,7 @@
     <button onclick="move(1)" aria-label="다음 평일">▶</button>
   </div>
 
-  <div class="tabs">
+  <div class="tabs" id="tabs">
     <button data-tab="home" onclick="setTab('home')">🏠 Home</button>
     <button data-tab="week" onclick="setTab('week')">🎄 주간현황</button>
     <button data-tab="cum" onclick="setTab('cum')">🎁 누적현황</button>
@@ -229,6 +229,15 @@
 <script>
   var INIT = __INIT_JSON__;
   var STATE = { date: INIT.date || '', tab: INIT.tab || 'home', data: null };
+  var ATT = INIT.mode === 'attend';
+  if (ATT) {
+    document.title = '특전대 출결 대시보드';
+    document.getElementById('title').textContent = '신학 선봉 특전대 출결 대시보드';
+    document.getElementById('tabs').innerHTML =
+      '<button data-tab="home" onclick="setTab(\'home\')">📋 출결</button>' +
+      '<button data-tab="month" onclick="setTab(\'month\')">📅 월별</button>' +
+      '<button data-tab="cum" onclick="setTab(\'cum\')">🎁 누적</button>';
+  }
 
   /* ---------- 눈 내리기 ---------- */
   (function () {
@@ -253,7 +262,7 @@
 
   function load(date) {
     document.getElementById('view').innerHTML = '<div class="loading">❄️ 불러오는 중…</div>';
-    fetch('/api/dashboard' + (date ? '?date=' + encodeURIComponent(date) : ''))
+    fetch('/api/dashboard?' + (ATT ? 'mode=attend&' : '') + (date ? 'date=' + encodeURIComponent(date) : ''))
       .then(function (r) { return r.json(); })
       .then(function (d) {
         if (d.error) throw new Error(d.error);
@@ -268,7 +277,8 @@
   function go(date) { load(date); }
   function move(n) {
     var d = STATE.date || STATE.data.today;
-    do { d = addDays(d, n); } while (dow(d) === 0 || dow(d) === 6);
+    var ok = ATT ? STATE.data.attendDays : [1, 2, 3, 4, 5];
+    do { d = addDays(d, n); } while (ok.indexOf(dow(d)) < 0);
     load(d);
   }
   function pickDate() {
@@ -311,6 +321,7 @@
 
   function render() {
     var d = STATE.data; if (!d) return;
+    if (ATT) return renderAttendPage(d);
     document.getElementById('dateLabel').textContent = d.date + ' ' + d.label.replace(/^.*\(/, '(');
     document.getElementById('sub').textContent = '마감 ' + d.deadline + ' · 일일목표 ' + d.target + '점 · 갱신 ' + d.generatedAt;
     Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === STATE.tab); });
@@ -318,6 +329,7 @@
     document.getElementById('rules').innerHTML = STATE.tab === 'cum' ? renderRules(d) : '';
     document.getElementById('foot').innerHTML =
       (d.formUrl ? '<a href="' + esc(d.formUrl) + '" target="_blank">✍️ 활동 보고하러 가기</a>' : '') +
+      '<div style="margin-top:12px"><a href="/attend/dashboard" style="font-weight:700;color:inherit">📋 출결 대시보드 보기</a></div>' +
       '<div class="bye">🎄 오늘도 수고하셨습니다 🎄</div>';
   }
 
@@ -335,7 +347,6 @@
     var top = h.top3.map(function (x, i) {
       return '<tr><td class="medal">' + medals[i] + '</td><td class="name">' + esc(x.name) + '</td><td>' + esc(x.group) + '</td><td><b>' + x.score + '점</b></td><td>' + pills(ds, x.counts) + '</td></tr>';
     });
-    out += renderAttend(d.attend);
     out += renderMonth(d.month);
     out += card('🎁 오늘 TOP3', table(['순위', '활동자', '조', '점수', '활동내역'], top, '아직 보고가 없습니다'), '', 'red');
 
@@ -370,6 +381,46 @@
     return out;
   }
   function stat(k, v, small) { return '<div class="stat"><div class="k">' + k + '</div><div class="v">' + v + (small ? '<small>' + small + '</small>' : '') + '</div></div>'; }
+
+  /* ---------- 출결 대시보드 ---------- */
+  function renderAttendPage(d) {
+    document.getElementById('dateLabel').textContent = d.date + ' ' + d.label.replace(/^.*\(/, '(');
+    document.getElementById('sub').textContent = '출석 기준 ' + d.attend.time + ' · ' + d.days.join('·') + '요일 · 갱신 ' + d.generatedAt;
+    Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === STATE.tab); });
+    var out = '';
+    if (STATE.tab === 'month') out = renderAttendMonth(d.month);
+    else if (STATE.tab === 'cum') out = renderAttendCum(d.cum) || '<div class="notice">아직 출결 기록이 없습니다.</div>';
+    else {
+      if (!d.attend.isDay) out += '<div class="notice">📋 ' + esc(d.label) + '은 출결일이 아닙니다. (' + d.days.join('·') + '요일)</div>';
+      out += renderAttend(d.attend) + renderStreaks(d.streaks);
+    }
+    document.getElementById('view').innerHTML = out;
+    document.getElementById('rules').innerHTML = '';
+    document.getElementById('foot').innerHTML =
+      '<a href="/attend">📋 출결 체크하러 가기 (조장)</a>' +
+      '<div style="margin-top:12px"><a href="/dashboard" style="font-weight:700;color:inherit">📊 활동보고 대시보드 보기</a></div>' +
+      '<div class="bye">🎄 오늘도 수고하셨습니다 🎄</div>';
+  }
+
+  function renderStreaks(sk) {
+    var dates = function (x, withReason) {
+      return x.dates.slice().reverse().map(function (t) { return esc(t.label) + (withReason && t.reason ? ' <span class="muted">(' + esc(t.reason) + ')</span>' : ''); }).join('<br>');
+    };
+    var lr = sk.late.map(function (x) { return '<tr><td class="name">' + esc(x.name) + '</td><td>' + esc(x.group) + '</td><td><b>' + x.days + '회</b></td><td>' + dates(x) + '</td></tr>'; });
+    var ar = sk.absent.map(function (x) { return '<tr><td class="name">' + esc(x.name) + '</td><td>' + esc(x.group) + '</td><td><b>' + x.days + '회</b></td><td>' + dates(x, true) + '</td></tr>'; });
+    return card('⏰ 연속 지각', table(['활동자', '조', '연속', '날짜'], lr, '👍 해당자 없음'), lr.length ? lr.length + '명 · 2회 이상' : '2회 이상', 'red') +
+      card('🙅 연속 결석', table(['활동자', '조', '연속', '날짜 (사유)'], ar, '👍 해당자 없음'), ar.length ? ar.length + '명 · 2회 이상' : '2회 이상', 'red');
+  }
+
+  function renderAttendMonth(m) {
+    if (!m.dates.length) return '<div class="notice">이번 달 출결일이 아직 없습니다.</div>';
+    var mark = { '출석': '<span style="color:#1e9e48;font-weight:800">○</span>', '지각': '<span style="color:#b26a00;font-weight:800">지</span>', '결석': '<span style="color:#d32f2f;font-weight:800">결</span>' };
+    var rows = m.rows.map(function (r) {
+      return '<tr><td class="name">' + esc(r.name) + '</td><td>' + esc(r.group) + '</td>' + r.cells.map(function (c) { return '<td>' + (mark[c] || '<span class="muted">-</span>') + '</td>'; }).join('') + '</tr>';
+    });
+    return card('📅 ' + m.month + '월 출결표', table(['활동자', '조'].concat(m.dates.map(function (x) { return esc(x.label.replace(/\(.*/, '')) + '<br><small>' + esc(x.label.replace(/^.*\(/, '(')) + '</small>'; })), rows) +
+      '<div class="muted" style="margin-top:10px;font-size:14px">○ 출석 · 지 지각 · 결 결석 · - 미체크</div>', '', 'gold');
+  }
 
   function renderAttend(a) {
     if (!a || !a.isDay) return '';
@@ -436,7 +487,7 @@
     return '<div class="notice">🎁 집계 기간: ' + c.from + ' ~ ' + c.to + ' (평일 ' + c.closedDays + '일)</div>' +
       aggTables(c, '누적현황', '', ['제출일', '제출률', '달성일'], function (p) {
         return '<td>' + p.submitDays + '</td><td>' + rate(p) + '</td><td>' + p.achieveDays + '</td>';
-      }) + renderAttendCum(d.attendCum);
+      });
   }
 
   function renderAttendCum(a) {
