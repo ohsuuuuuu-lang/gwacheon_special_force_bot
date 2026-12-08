@@ -56,15 +56,24 @@
     <label class="t" for="name">🙋 활동자</label>
     <select id="name" required><option value="">선택하세요</option></select>
 
+    <div class="act">
     <label class="t" for="prospect">👥 섭외자</label>
     <input type="text" id="prospect" placeholder="이름을 입력하세요" autocomplete="off" required>
 
     <label class="t" for="contact">☎ 연락처 끝 4자리 <span class="opt">(선택)</span></label>
     <input type="tel" id="contact" placeholder="1234" inputmode="numeric" maxlength="4" pattern="\d{4}">
+    </div>
 
     <label class="t" for="type">📍 섭외유형</label>
     <select id="type" required><option value="">선택하세요</option></select>
 
+    <div class="noact hidden">
+      <label class="t" for="reason">📝 미활동 사유</label>
+      <textarea id="reason" placeholder="오늘 활동하지 못한 사유를 적어주세요 (예: 병원, 가족 행사)"></textarea>
+      <div class="opt" style="margin-top:6px">미활동은 0점으로 기록되고, 보고는 제출한 것으로 인정돼요. 사유는 대시보드에서만 보여요.</div>
+    </div>
+
+    <div class="act">
     <label class="t" for="stage">🌱 전도단계</label>
     <select id="stage" required><option value="">선택하세요</option></select>
 
@@ -76,6 +85,7 @@
 
     <label class="t" for="content">📄 활동내용 <span class="opt">(선택)</span></label>
     <textarea id="content" placeholder="간단히 적어주세요"></textarea>
+    </div>
 
     <button type="submit" class="submit" id="submitBtn">보고 제출하기</button>
     <div class="err" id="err"></div>
@@ -135,6 +145,13 @@
       $('meta').textContent = '';
     });
 
+  function isNoAct() { return $('type').value === '미활동'; }
+  $('type').addEventListener('change', function () {
+    var na = isNoAct();
+    Array.prototype.forEach.call(document.querySelectorAll('.act'), function (el) { el.classList.toggle('hidden', na); });
+    document.querySelector('.noact').classList.toggle('hidden', !na);
+    if (na) $('reason').focus();
+  });
   $('contact').addEventListener('input', function () { this.value = this.value.replace(/\D/g, '').slice(0, 4); });
 
   $('form').addEventListener('submit', function (e) {
@@ -149,7 +166,9 @@
       next: next ? next.value : '',
       content: $('content').value.trim(),
     };
+    if (isNoAct()) data = { name: data.name, type: data.type, stage: '미활동', prospect: '', contact: '', next: '', content: $('reason').value.trim() };
     var err = !data.name ? '활동자를 선택하세요.'
+      : isNoAct() ? (data.content ? '' : '미활동 사유를 적어주세요.')
       : !data.prospect ? '섭외자 이름을 입력하세요.'
       : data.contact && data.contact.length !== 4 ? '연락처는 끝 4자리 숫자로 입력하세요.'
       : !data.type ? '섭외유형을 선택하세요.'
@@ -202,7 +221,8 @@
 
   function again() {
     $('canceled').classList.add('hidden');
-    ['prospect', 'contact', 'type', 'stage', 'content'].forEach(function (id) { $(id).value = ''; });
+    ['prospect', 'contact', 'type', 'stage', 'content', 'reason'].forEach(function (id) { $(id).value = ''; });
+    $('type').dispatchEvent(new Event('change'));
     Array.prototype.forEach.call(document.querySelectorAll('input[name=next]'), function (r) { r.checked = false; });
     $('done').classList.add('hidden');
     $('form').classList.remove('hidden');

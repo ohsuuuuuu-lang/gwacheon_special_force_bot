@@ -108,7 +108,7 @@
       '<div class="msg ' + (t.score >= d.target ? 'ok">🎉 오늘 목표 달성!' : 'no">' + (t.score ? '목표까지 ' + (d.target - t.score) + '점 남았어요' : '아직 보고가 없어요')) + '</div>' +
       pills(d.dailyStages, t.counts) +
       (t.reports.length ? '<div class="list">' + t.reports.map(function (r) {
-        return '<div><span>' + esc(r.time) + '</span><b>' + esc(r.stage) + '</b><span>' + esc(r.type) + '</span><b>' + (r.score ? '+' + r.score + '점' : '월목표') + '</b></div>';
+        return '<div><span>' + esc(r.time) + '</span><b>' + esc(r.stage) + '</b><span>' + esc(r.type) + '</span><b>' + (r.stage === '미활동' ? '0점' : r.score ? '+' + r.score + '점' : '월목표') + '</b></div>';
       }).join('') + '</div>' : '') + '</div>';
 
     out += '<div class="card"><h2>🎄 이번 주 <small>' + esc(w.from) + ' ~ ' + esc(w.to) + '</small></h2>' +

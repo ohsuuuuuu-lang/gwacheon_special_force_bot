@@ -473,6 +473,11 @@
       '<div class="muted" style="margin-top:10px;font-size:14px">찾기를 <b>노방 외</b>(지인·온라인·기타)로만 2일(보고일) 이상 연속 보고한 사람이에요. (그날 만남·따기·복음방을 했으면 제외) 내일은 노방찾기로 도전해 봐요! 💪</div>',
       fw.length ? fw.length + '명' : '', 'red');
 
+    var na = (h.noActivity || []).map(function (x) {
+      return '<tr><td class="name">' + esc(x.name) + '</td><td>' + esc(x.group) + '</td><td style="text-align:left">' + esc(x.reason) + '</td></tr>';
+    });
+    if (na.length) out += card('📝 미활동 사유', table(['활동자', '조', '사유'], na), na.length + '명');
+
     var ut = h.underTarget.map(function (x) {
       return '<tr><td class="name">' + esc(x.name) + '</td><td>' + esc(x.group) + '</td><td><b>' + x.score + '점</b>' +
         (x.submitted ? '' : '<span class="tag miss">미제출</span>') + '</td><td>' + pills(ds, x.counts) + '</td></tr>';

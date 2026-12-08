@@ -322,6 +322,9 @@ function computeHome_(ctx, date) {
         .sort((a, b) => ctx.groups.indexOf(a.group) - ctx.groups.indexOf(b.group) || sortKo_(a, b))
       : [],
     findWarn: findWarn_(ctx, date),
+    noActivity: ctx.reports.filter(r => r.date === date && r.type === NO_ACTIVITY)
+      .map(r => ({ name: r.name, group: r.group, reason: r.reason, time: (r.at || '').slice(11, 16) }))
+      .sort((a, b) => ctx.groups.indexOf(a.group) - ctx.groups.indexOf(b.group) || sortKo_(a, b)),
     streaks: ctx.members
       .map(m => ({ name: m.name, group: m.group, days: streak_(ctx, m.name, date) }))
       .filter(x => x.days > 0), // ctx.members 순서 그대로: 1조부터, 조 안에서는 가나다순
@@ -811,6 +814,7 @@ function dow_(s) { return s2d_(s).getUTCDay(); }
 function weekStart_(s) { const w = dow_(s); return addDays_(s, w === 0 ? -6 : 1 - w); }
 // 보고일: 월~금, 그리고 토요일은 SAT_START 부터 (그 전 토요일은 집계 안 함)
 const SAT_START = '2026-12-09';
+const NO_ACTIVITY = '미활동'; // 섭외유형 '미활동': 전도단계 대신 사유를 적고 0점으로 제출
 function isWorkday_(s, holidays) { const w = dow_(s); return (w >= 1 && w <= 5 || (w === 6 && s >= SAT_START)) && !(holidays && holidays.has(s)); }
 function labelDate_(s) { const d = s2d_(s); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate() + '(' + WEEKDAYS[d.getUTCDay()] + ')'; }
 
@@ -834,6 +838,7 @@ function msgCelebrate_(ctx, r) {
 }
 
 module.exports = {
+  NO_ACTIVITY,
   findDuplicate_,
   TZ, WEEKDAYS, fmtKST,
   buildCtx_, computeDashboard_, computeHome_, computeWeek_, computeMonth_,

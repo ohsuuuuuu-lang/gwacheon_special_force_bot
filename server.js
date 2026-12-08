@@ -142,7 +142,7 @@ app.get('/api/config', async (req, res) => {
       ok: true,
       members: ctx.members,
       stages: ctx.stages,
-      types: L.splitList_(ctx.settings.TYPE_OPTIONS),
+      types: L.splitList_(ctx.settings.TYPE_OPTIONS).filter(t => t !== L.NO_ACTIVITY).concat([L.NO_ACTIVITY]),
       deadline: ctx.deadline,
       target: ctx.target,
       today,
@@ -171,15 +171,23 @@ app.post('/api/report', async (req, res) => {
     const { ctx } = await getCtx({ fresh: true });
     const member = ctx.members.filter(m => m.name === name)[0];
     if (!member) throw new Error('명단에 없는 활동자입니다: ' + name);
-    if (!prospect) throw new Error('섭외자 이름을 입력하세요.');
-    if (contact && contact.length !== 4) throw new Error('연락처는 끝 4자리 숫자로 입력하세요.');
-    const st = ctx.stages.filter(x => x.name === stage)[0];
-    if (!st) throw new Error('전도단계를 선택하세요.');
-    const types = L.splitList_(ctx.settings.TYPE_OPTIONS);
-    if (types.length && types.indexOf(type) < 0) throw new Error('섭외유형을 선택하세요.');
-    if (['예', '아니오'].indexOf(next) < 0) throw new Error('다음 만남 여부를 선택하세요.');
-    const dup = L.findDuplicate_(ctx, name, stage, prospect, contact);
-    if (dup) throw new Error('⚠️ 중복 보고예요: ' + prospect + ' 님은 ' + L.labelDate_(dup.date) + '에 이미 ' + stage + '로 보고했어요.');
+    const noAct = type === L.NO_ACTIVITY;
+    let st;
+    if (noAct) {
+      // 미활동: 섭외자·전도단계 없이 사유만 (0점, 제출로는 인정)
+      if (!content) throw new Error('미활동 사유를 적어 주세요.');
+      st = { name: L.NO_ACTIVITY, score: 0, monthly: false };
+    } else {
+      if (!prospect) throw new Error('섭외자 이름을 입력하세요.');
+      if (contact && contact.length !== 4) throw new Error('연락처는 끝 4자리 숫자로 입력하세요.');
+      st = ctx.stages.filter(x => x.name === stage)[0];
+      if (!st) throw new Error('전도단계를 선택하세요.');
+      const types = L.splitList_(ctx.settings.TYPE_OPTIONS);
+      if (types.length && types.indexOf(type) < 0) throw new Error('섭외유형을 선택하세요.');
+      if (['예', '아니오'].indexOf(next) < 0) throw new Error('다음 만남 여부를 선택하세요.');
+      const dup = L.findDuplicate_(ctx, name, stage, prospect, contact);
+      if (dup) throw new Error('⚠️ 중복 보고예요: ' + prospect + ' 님은 ' + L.labelDate_(dup.date) + '에 이미 ' + stage + '로 보고했어요.');
+    }
 
     const now = new Date();
     const date = L.fmtKST(now, 'date');
@@ -189,7 +197,7 @@ app.post('/api/report', async (req, res) => {
 
     const id = crypto.randomBytes(6).toString('hex');
     try {
-      await sheets.appendReport([L.fmtKST(now, 'full'), date, name, member.group, prospect, contact, type, stage, next, content, st.score, late ? 'Y' : '', id]);
+      await sheets.appendReport([L.fmtKST(now, 'full'), date, name, member.group, noAct ? '' : prospect, noAct ? '' : contact, type, st.name, noAct ? '' : next, content, st.score, late ? 'Y' : '', id]);
     } catch (err) { alertAdmin('보고 저장 실패', err.message); throw new Error('저장하지 못했습니다. 잠시 후 다시 시도해 주세요.'); }
 
     const after = (await getCtx()).ctx;
