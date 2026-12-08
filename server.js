@@ -478,6 +478,29 @@ app.listen(PORT, () => {
         const n = await sheets.repairShiftedRows(tab);
         if (n) console.log('🛠️ ' + tab + ' 탭: 열이 밀린 줄 ' + n + '개를 A열부터 바로잡음');
       }
+      { // 임시 점검: 중복 의심 전체
+        const { ctx: cx } = await getCtx({ fresh: true });
+        const norm = v => String(v || '').replace(/\s+/g, '');
+        const okSt = L.splitList_(cx.settings.DUP_OK_STAGES || '만남,복음방');
+        const rs = cx.reports.filter(r => r.type !== L.NO_ACTIVITY).slice().sort((a, b) => (a.at || '').localeCompare(b.at || ''));
+        const fmt = r => r.date.slice(5) + ' ' + (r.at || '').slice(11, 16) + ' ' + r.stage + ' ' + r.prospect + '(' + (r.contact || '-') + ')';
+        let a = 0, b2 = 0, c = 0;
+        // A: 규칙상 중복 (연락처 한쪽 비어도 같은 사람으로)
+        rs.forEach((r, i) => {
+          const prev = rs.slice(0, i).filter(x => x.name === r.name && x.stage === r.stage && norm(x.prospect) === norm(r.prospect) &&
+            !(x.contact && r.contact && x.contact !== r.contact) && (okSt.indexOf(r.stage) < 0 || x.date === r.date));
+          if (prev.length) { a++; console.log('🅰️', r.name, '|', fmt(prev[0]), '→', fmt(r), r.score + '점'); }
+        });
+        // B: 같은 날 같은 섭외자를 다른 단계로 (참고)
+        const byDay = new Map();
+        rs.forEach(r => { const k = r.date + '|' + r.name + '|' + norm(r.prospect); if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push(r); });
+        byDay.forEach(v => { if (v.length > 1 && new Set(v.map(x => x.stage)).size > 1) { b2++; console.log('🅱️', v[0].name, '|', v.map(fmt).join(' / ')); } });
+        // C: 같은 연락처인데 섭외자 이름이 다름 (오타 의심)
+        const byC = new Map();
+        rs.filter(r => r.contact).forEach(r => { const k = r.name + '|' + r.contact; if (!byC.has(k)) byC.set(k, new Map()); byC.get(k).set(norm(r.prospect), r); });
+        byC.forEach((m, k) => { if (m.size > 1) { c++; console.log('🅲', k.split('|')[0], '|', Array.from(m.values()).map(fmt).join(' / ')); } });
+        console.log('🧾 점검 끝 A(중복)', a, 'B(같은날 다른단계)', b2, 'C(이름 오타 의심)', c, '전체 보고', rs.length);
+      }
     } catch (e) { console.log('🛠️ 시작 점검 실패', e.message); }
   }, 3000);
 });
