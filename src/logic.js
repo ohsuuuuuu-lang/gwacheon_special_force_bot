@@ -197,6 +197,10 @@ function buildCtx_(data) {
     monthlyStages: data.stages.filter(x => x.monthly).map(x => x.name),
     holidays: new Set(data.holidays),
     reports: reports,
+    attend: data.attend || [],
+    attendDays: splitList_(s.ATTEND_DAYS || '월,수,금').map(x => WEEKDAYS.indexOf(x.charAt(0))).filter(x => x >= 0),
+    attendTime: normHM_(s.ATTEND_TIME) || '09:30',
+    attendDeadline: normHM_(s.ATTEND_DEADLINE) || '10:00',
     now: data.now || { date: todayStr_(), hm: nowHM_() },
     day(date) { return byDate.get(date) || empty; },
   };
@@ -435,6 +439,98 @@ function computeCumulative_(ctx) {
   return Object.assign(agg, { from: from, to: ctx.now.date, closedDays: dates.length });
 }
 
+/* ---------- 출결 (월·수·금, 조장 체크) ---------- */
+
+const ATTEND_STATUS = ['출석', '지각', '결석'];
+
+function isAttendDay_(ctx, date) {
+  return isWorkday_(date, ctx.holidays) && ctx.attendDays.indexOf(dow_(date)) >= 0;
+}
+
+/** 그 날 이름 → 최종 출결 기록 */
+function attendOf_(ctx, date) {
+  const m = new Map();
+  ctx.attend.forEach(r => { if (r.date === date && ATTEND_STATUS.indexOf(r.status) >= 0) m.set(r.name, r); });
+  return m;
+}
+
+function computeAttend_(ctx, date) {
+  const rec = attendOf_(ctx, date);
+  const counts = { 출석: 0, 지각: 0, 결석: 0, 미체크: 0 };
+  const groups = [];
+  ctx.groups.forEach(g => {
+    const ms = ctx.members.filter(m => m.group === g);
+    if (!ms.length) return;
+    const rows = ms.map(m => {
+      const r = rec.get(m.name);
+      const status = r ? r.status : '';
+      counts[status || '미체크']++;
+      return { name: m.name, group: g, status: status, reason: r ? r.reason : '', at: r ? r.at : '' };
+    });
+    groups.push({ name: g, rows: rows, checked: rows.filter(x => x.status).length, total: rows.length });
+  });
+  const all = [].concat.apply([], groups.map(g => g.rows));
+  return {
+    date: date,
+    label: labelDate_(date),
+    isDay: isAttendDay_(ctx, date),
+    days: ctx.attendDays.map(d => WEEKDAYS[d]),
+    time: ctx.attendTime,
+    deadline: ctx.attendDeadline,
+    counts: counts,
+    groups: groups,
+    late: all.filter(x => x.status === '지각'),
+    absent: all.filter(x => x.status === '결석'),
+    unchecked: all.filter(x => !x.status),
+    uncheckedGroups: groups.filter(g => g.checked < g.total).map(g => g.name),
+  };
+}
+
+/** 누적 출결 (출결일 기준, 오늘 포함) */
+function computeAttendCum_(ctx) {
+  const dates = [];
+  let d = ctx.startDate < '2000-01-02' ? (ctx.attend.reduce((m, r) => (r.date < m ? r.date : m), ctx.now.date)) : ctx.startDate;
+  for (let i = 0; i < 2000 && d <= ctx.now.date; i++) {
+    if (isAttendDay_(ctx, d)) dates.push(d);
+    d = addDays_(d, 1);
+  }
+  const per = new Map(ctx.members.map(m => [m.name, { name: m.name, group: m.group, 출석: 0, 지각: 0, 결석: 0 }]));
+  dates.forEach(dt => attendOf_(ctx, dt).forEach((r, name) => { const p = per.get(name); if (p) p[r.status]++; }));
+  const rows = Array.from(per.values()).map(p => {
+    const n = p.출석 + p.지각 + p.결석;
+    return Object.assign(p, { checked: n, rate: n ? Math.round((p.출석 + p.지각) / n * 100) : null });
+  });
+  return { days: dates.length, rows: rows };
+}
+
+function msgAttendLink_(ctx, date) {
+  const url = ctx.settings.ATTEND_URL || '';
+  return [
+    '📋 <b>' + labelDate_(date) + ' 출결 체크</b>',
+    '',
+    '조장님들, 출석 기준 <b>' + ctx.attendTime + '</b> 입니다.',
+    '조원 출결(출석·지각·결석)을 <b>' + ctx.attendDeadline + '</b>까지 체크해 주세요.',
+    '결석은 사유를 꼭 적어 주세요 🙏',
+    url ? '\n👉 ' + url : '',
+  ].join('\n');
+}
+
+function msgAttendClose_(ctx, date) {
+  const a = computeAttend_(ctx, date);
+  const c = a.counts;
+  const lines = ['📋 <b>' + labelDate_(date) + ' 출결 결과</b>', '',
+    '출석 ' + c.출석 + ' · 지각 ' + c.지각 + ' · 결석 ' + c.결석 + (c.미체크 ? ' · 미체크 ' + c.미체크 : '')];
+  if (a.late.length) lines.push('', '⏰ 지각: ' + a.late.map(x => esc_(x.name)).join(', '));
+  if (a.absent.length) lines.push('', '🙅 결석: ' + a.absent.map(x => esc_(x.name)).join(', '));
+  if (a.uncheckedGroups.length) {
+    lines.push('', '❗ <b>출결 미체크</b>');
+    a.groups.filter(g => g.checked < g.total).forEach(g =>
+      lines.push('• ' + esc_(g.name) + ' 조장님: ' + g.rows.filter(x => !x.status).map(x => esc_(x.name)).join(', ')));
+    if (ctx.settings.ATTEND_URL) lines.push('', '👉 ' + ctx.settings.ATTEND_URL);
+  }
+  return lines.join('\n');
+}
+
 function computeDashboard_(ctx, date) {
   return {
     date: date,
@@ -449,6 +545,8 @@ function computeDashboard_(ctx, date) {
     month: computeMonth_(ctx, date),
     week: computeWeek_(ctx, date),
     cum: computeCumulative_(ctx),
+    attend: computeAttend_(ctx, date),
+    attendCum: computeAttendCum_(ctx),
     generatedAt: ctx.now.date + ' ' + ctx.now.hm,
   };
 }
@@ -513,7 +611,7 @@ function msgCelebrate_(ctx, r) {
 module.exports = {
   TZ, WEEKDAYS, fmtKST,
   buildCtx_, computeDashboard_, computeHome_, computeWeek_, computeMonth_,
-  msgMorning_, msgRemind_, msgDeadline_, msgWeekly_, msgCelebrate_, weeklyTarget_,
+  msgMorning_, msgRemind_, msgDeadline_, msgWeekly_, msgCelebrate_, msgAttendLink_, msgAttendClose_, computeAttend_, isAttendDay_, ATTEND_STATUS, weeklyTarget_,
   isWorkday_, dow_, addDays_, labelDate_, normDate_, normHM_, minutes_, splitList_,
   todayStr_, nowHM_,
 };

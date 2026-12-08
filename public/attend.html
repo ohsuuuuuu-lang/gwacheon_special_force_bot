@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>특전대 출결 체크</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+  :root { --g:#1e9e48; --g2:#16803a; --line:#e3e6e8; --tx:#1f2937; --mu:#6b7280; --red:#d32f2f; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#f2f4f3; color:var(--tx); font-family:'Pretendard Variable','Pretendard','Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif; }
+  .box { max-width:520px; margin:0 auto; background:#fff; min-height:100vh; padding:22px 16px 40px; }
+  @media (min-width:560px) { .box { margin:24px auto; min-height:0; border-radius:18px; box-shadow:0 4px 20px rgba(0,0,0,.06); } }
+  h1 { font-size:21px; margin:0 0 4px; text-align:center; }
+  .tag { font-size:11px; background:#f6f7f8; color:var(--mu); border-radius:6px; padding:2px 6px; vertical-align:middle; }
+  .meta { text-align:center; color:var(--mu); font-size:13px; margin-bottom:14px; }
+  .meta b { color:var(--g2); }
+  .banner { background:#fff8e1; color:#8d6e00; border-radius:10px; padding:12px; font-size:14px; margin-bottom:14px; text-align:center; line-height:1.6; }
+  .tabs { display:flex; gap:6px; margin-bottom:12px; }
+  .tabs button { flex:1; padding:12px 0; border:1px solid var(--line); border-radius:12px; background:#fff; font-family:inherit; font-size:16px; font-weight:800; color:var(--mu); cursor:pointer; }
+  .tabs button.on { border-color:var(--g); background:#edf8f0; color:var(--g2); }
+  .tabs small { display:block; font-size:11px; font-weight:600; margin-top:2px; }
+  .sum { display:flex; gap:6px; margin-bottom:10px; }
+  .sum div { flex:1; text-align:center; border-radius:10px; padding:8px 0; font-size:12px; color:var(--mu); background:#f6f7f8; }
+  .sum b { display:block; font-size:18px; color:var(--tx); }
+  .row { padding:10px 0; border-bottom:1px solid #f0f1f2; }
+  .line { display:flex; align-items:center; gap:8px; }
+  .n { width:70px; font-weight:700; font-size:16px; }
+  .n .at { display:block; font-size:11px; font-weight:600; color:var(--g2); }
+  .seg { flex:1; display:grid; grid-template-columns:repeat(3,1fr); gap:5px; }
+  .seg button { border:1px solid var(--line); border-radius:9px; padding:10px 0; font-family:inherit; font-size:14px; font-weight:700; color:#9aa0a6; background:#fff; cursor:pointer; }
+  .seg button.on[data-s="출석"] { background:#e8f5ec; border-color:var(--g); color:var(--g2); }
+  .seg button.on[data-s="지각"] { background:#fff4e0; border-color:#f0a020; color:#b26a00; }
+  .seg button.on[data-s="결석"] { background:#fdecec; border-color:var(--red); color:var(--red); }
+  .reason { margin:8px 0 0 78px; }
+  .reason input { width:100%; padding:10px 12px; border:1px solid #f3b4b4; border-radius:9px; font-size:15px; font-family:inherit; background:#fffafa; }
+  .reason input:focus { outline:none; border-color:var(--red); }
+  .all { display:flex; justify-content:flex-end; margin:4px 0 0; }
+  .all button { border:0; background:none; color:var(--g2); font-weight:700; font-size:14px; font-family:inherit; cursor:pointer; padding:6px 0; }
+  button.submit { width:100%; margin-top:22px; padding:16px; border:0; border-radius:12px; font-size:17px; font-weight:800; color:#fff; font-family:inherit;
+    background:linear-gradient(135deg,var(--g),var(--g2)); box-shadow:0 6px 16px rgba(30,158,72,.25); cursor:pointer; }
+  button.submit:disabled { opacity:.6; cursor:wait; }
+  .err { color:var(--red); font-size:14px; margin-top:12px; text-align:center; min-height:1em; }
+  .ok { color:var(--g2); font-size:15px; font-weight:700; margin-top:12px; text-align:center; }
+  .loading { text-align:center; color:var(--mu); padding:60px 0; }
+  .foot { text-align:center; margin-top:18px; font-size:14px; }
+  .foot a { color:var(--mu); }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>📋 특전대 출결 체크 <span class="tag">조장용</span></h1>
+  <div class="meta" id="meta">불러오는 중…</div>
+  <div id="loading" class="loading">명단을 불러오는 중…</div>
+  <div id="off" class="banner hidden"></div>
+  <div id="main" class="hidden">
+    <div class="tabs" id="tabs"></div>
+    <div class="sum" id="sum"></div>
+    <div id="rows"></div>
+    <div class="all"><button type="button" id="allBtn">남은 조원 모두 출석으로 ✔</button></div>
+    <button class="submit" id="saveBtn">저장하기</button>
+    <div class="err" id="err"></div>
+    <div class="ok hidden" id="ok"></div>
+  </div>
+  <div class="foot"><a href="/dashboard">📊 대시보드 보기</a></div>
+</div>
+<script>
+(function () {
+  var D = null, G = null, edit = {};
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+  function load(keepGroup) {
+    return fetch('/api/attend', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d.ok) throw new Error(d.error);
+      D = d;
+      $('loading').classList.add('hidden');
+      $('meta').innerHTML = d.label + ' · 출석 기준 <b>' + d.time + '</b> · ' + d.deadline + '까지 체크';
+      if (!d.isDay) {
+        $('off').innerHTML = '오늘은 출결 체크일이 아닙니다.<br>출결은 <b>' + d.days.join('·') + '요일</b>에 받아요.';
+        $('off').classList.remove('hidden');
+        return;
+      }
+      edit = {};
+      d.groups.forEach(function (g) { g.rows.forEach(function (x) { edit[x.name] = { status: x.status, reason: x.reason }; }); });
+      var saved = null; try { saved = localStorage.getItem('attendGroup'); } catch (e) {}
+      if (!keepGroup || !G) G = (saved && d.groups.some(function (g) { return g.name === saved; })) ? saved : d.groups[0].name;
+      $('main').classList.remove('hidden');
+      render();
+    }).catch(function (e) {
+      $('loading').textContent = '불러오지 못했습니다. 새로고침 해 주세요. (' + e.message + ')';
+    });
+  }
+
+  function group() { return D.groups.filter(function (g) { return g.name === G; })[0]; }
+
+  function render() {
+    $('tabs').innerHTML = D.groups.map(function (g) {
+      var done = g.checked >= g.total;
+      return '<button data-g="' + esc(g.name) + '" class="' + (g.name === G ? 'on' : '') + '">' + esc(g.name) +
+        '<small>' + (done ? '✔ 완료' : g.checked + '/' + g.total) + '</small></button>';
+    }).join('');
+    var g = group(), c = { 출석: 0, 지각: 0, 결석: 0, 미체크: 0 };
+    g.rows.forEach(function (x) { c[edit[x.name].status || '미체크']++; });
+    $('sum').innerHTML = ['출석', '지각', '결석', '미체크'].map(function (k) { return '<div><b>' + c[k] + '</b>' + k + '</div>'; }).join('');
+    $('rows').innerHTML = g.rows.map(function (x) {
+      var e = edit[x.name];
+      return '<div class="row"><div class="line"><div class="n">' + esc(x.name) + (x.status ? '<span class="at">저장됨 ' + esc((x.at || '').slice(11, 16)) + '</span>' : '') + '</div>' +
+        '<div class="seg">' + ['출석', '지각', '결석'].map(function (s) {
+          return '<button type="button" data-n="' + esc(x.name) + '" data-s="' + s + '" class="' + (e.status === s ? 'on' : '') + '">' + s + '</button>';
+        }).join('') + '</div></div>' +
+        (e.status === '결석' ? '<div class="reason"><input data-r="' + esc(x.name) + '" placeholder="결석 사유 (필수)" value="' + esc(e.reason) + '" maxlength="200"></div>' : '') +
+        '</div>';
+    }).join('');
+    $('err').textContent = '';
+  }
+
+  document.addEventListener('click', function (ev) {
+    var t = ev.target.closest('button'); if (!t) return;
+    if (t.dataset.g) { G = t.dataset.g; try { localStorage.setItem('attendGroup', G); } catch (e) {} $('ok').classList.add('hidden'); render(); return; }
+    if (t.dataset.s) {
+      var e = edit[t.dataset.n];
+      e.status = e.status === t.dataset.s ? '' : t.dataset.s;
+      $('ok').classList.add('hidden'); render();
+      if (e.status === '결석') { var inp = document.querySelector('input[data-r="' + t.dataset.n + '"]'); if (inp) inp.focus(); }
+    }
+  });
+  document.addEventListener('input', function (ev) { if (ev.target.dataset.r) edit[ev.target.dataset.r].reason = ev.target.value; });
+
+  $('allBtn').addEventListener('click', function () {
+    group().rows.forEach(function (x) { if (!edit[x.name].status) edit[x.name].status = '출석'; });
+    render();
+  });
+
+  $('saveBtn').addEventListener('click', function () {
+    var g = group();
+    var miss = g.rows.filter(function (x) { return edit[x.name].status === '결석' && !String(edit[x.name].reason || '').trim(); });
+    if (miss.length) { $('err').textContent = miss.map(function (x) { return x.name; }).join(', ') + '님 결석 사유를 적어 주세요.'; return; }
+    var btn = $('saveBtn'); btn.disabled = true; btn.textContent = '저장 중…';
+    fetch('/api/attend', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ group: G, entries: g.rows.map(function (x) { return { name: x.name, status: edit[x.name].status, reason: edit[x.name].reason }; }) })
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d.ok) throw new Error(d.error);
+      return load(true).then(function () {
+        var left = group().rows.filter(function (x) { return !x.status; }).length;
+        $('ok').textContent = '✅ ' + G + ' 출결이 저장됐어요' + (left ? ' (미체크 ' + left + '명 남음)' : '');
+        $('ok').classList.remove('hidden');
+      });
+    }).catch(function (e) { $('err').textContent = e.message || '저장 실패'; })
+      .then(function () { btn.disabled = false; btn.textContent = '저장하기'; });
+  });
+
+  load();
+})();
+</script>
+</body>
+</html>

@@ -7,6 +7,9 @@
  *  GET  /api/config       폼 설정 (명단, 단계, 유형 …)
  *  POST /api/report       보고 제출 → 구글 시트 '보고' 탭
  *  GET  /api/dashboard    대시보드 데이터
+ *  GET  /attend           출결 체크 (조장용, 월·수·금)
+ *  GET  /api/attend       오늘 출결 현황
+ *  POST /api/attend       출결 저장 → 구글 시트 '출결' 탭
  *  GET  /admin/preview    (ADMIN_KEY 필요) 오늘 보낼 메시지 미리보기
  *  GET  /admin/celebrate  (ADMIN_KEY 필요) 월목표 축하 다시 보내기 (?date=, &send=1)
  *  GET  /admin/test-send  (ADMIN_KEY 필요) 텔레그램 연결 테스트
@@ -36,6 +39,7 @@ function effectiveSettings(s) {
     CHAT_ID: process.env.CHAT_ID || s.CHAT_ID || '',
     FORM_URL: PUBLIC_URL ? PUBLIC_URL + '/' : (s.FORM_URL || ''),
     DASHBOARD_URL: PUBLIC_URL ? PUBLIC_URL + '/dashboard' : (s.DASHBOARD_URL || ''),
+    ATTEND_URL: PUBLIC_URL ? PUBLIC_URL + '/attend' : (s.ATTEND_URL || ''),
   });
 }
 
@@ -66,9 +70,11 @@ app.use(express.json({ limit: '50kb' }));
 app.use(express.text({ type: 'text/plain', limit: '50kb' })); // 예전 폼(text/plain) 호환
 
 const FORM_HTML = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
+const ATTEND_HTML = fs.readFileSync(path.join(__dirname, 'public', 'attend.html'), 'utf8');
 const DASH_HTML = fs.readFileSync(path.join(__dirname, 'public', 'dashboard.html'), 'utf8');
 
 app.get('/', (req, res) => res.type('html').send(FORM_HTML));
+app.get('/attend', (req, res) => res.type('html').send(ATTEND_HTML));
 
 app.get('/dashboard', async (req, res) => {
   let theme = 'plaid';
@@ -156,6 +162,51 @@ app.post('/api/report', async (req, res) => {
   }
 });
 
+/* ---------- 출결 ---------- */
+
+app.get('/api/attend', async (req, res) => {
+  try {
+    const { ctx } = await getCtx({ fresh: true });
+    res.json(Object.assign({ ok: true, today: ctx.now.date, now: ctx.now.hm }, L.computeAttend_(ctx, ctx.now.date)));
+  } catch (err) {
+    console.error('attend 오류:', err);
+    res.status(500).json({ ok: false, error: '출결 정보를 불러오지 못했습니다.' });
+  }
+});
+
+app.post('/api/attend', async (req, res) => {
+  try {
+    let b = req.body;
+    if (typeof b === 'string') b = JSON.parse(b || '{}');
+    const { ctx } = await getCtx({ fresh: true });
+    const date = ctx.now.date;
+    if (!L.isAttendDay_(ctx, date)) throw new Error('오늘은 출결 체크일이 아닙니다.');
+    const group = String(b.group || '').trim();
+    const ms = new Map(ctx.members.filter(m => m.group === group).map(m => [m.name, m]));
+    if (!ms.size) throw new Error('조를 선택하세요.');
+    const prev = new Map();
+    ctx.attend.forEach(r => { if (r.date === date) prev.set(r.name, r); });
+    const at = L.fmtKST(new Date(), 'full');
+    const rows = [];
+    (Array.isArray(b.entries) ? b.entries : []).forEach(e => {
+      const name = String(e.name || '').trim();
+      const status = String(e.status || '').trim();
+      const reason = String(e.reason || '').trim().slice(0, 200);
+      if (!ms.has(name) || !status) return;
+      if (L.ATTEND_STATUS.indexOf(status) < 0) throw new Error(name + ': 출결 상태가 올바르지 않습니다.');
+      if (status === '결석' && !reason) throw new Error(name + '님 결석 사유를 적어 주세요.');
+      const p = prev.get(name);
+      if (p && p.status === status && (p.reason || '') === (status === '결석' ? reason : '')) return; // 바뀐 것만 기록
+      rows.push([date, name, group, status, status === '결석' ? reason : '', at]);
+    });
+    await sheets.appendAttendance(rows);
+    res.json({ ok: true, saved: rows.length });
+  } catch (err) {
+    console.warn('출결 저장 실패:', err.message);
+    res.status(400).json({ ok: false, error: err.message || '저장 실패' });
+  }
+});
+
 app.get('/api/dashboard', async (req, res) => {
   try {
     const { ctx, data } = await getCtx();
@@ -183,6 +234,8 @@ app.get('/admin/preview', requireAdmin, async (req, res) => {
     '[리마인드]\n' + (L.msgRemind_(ctx, d) || '(전원 제출 → 발송 안 함)'),
     '[마감]\n' + L.msgDeadline_(ctx, d),
     '[주간보고]\n' + L.msgWeekly_(ctx, L.weeklyTarget_(d)),
+    '[출결 링크]\n' + L.msgAttendLink_(ctx, d),
+    '[출결 결과]\n' + L.msgAttendClose_(ctx, d),
   ];
   res.type('text/plain').send(parts.join('\n\n────────────\n\n').replace(/<\/?b>/g, ''));
 });
@@ -248,6 +301,10 @@ async function tick() {
       jobs.push(['morning', s.MORNING_TIME, () => L.msgMorning_(ctx, today)]);
       L.splitList_(s.REMIND_TIMES).forEach((t, i) => jobs.push(['remind' + i, t, () => L.msgRemind_(ctx, today)]));
       jobs.push(['deadline', ctx.deadline, () => L.msgDeadline_(ctx, today)]);
+    }
+    if (L.isAttendDay_(ctx, today)) {
+      jobs.push(['attend_link', s.ATTEND_LINK_TIME || ctx.attendTime, () => L.msgAttendLink_(ctx, today)]);
+      jobs.push(['attend_close', ctx.attendDeadline, () => L.msgAttendClose_(ctx, today)]);
     }
     const wd = L.WEEKDAYS.indexOf(String(s.WEEKLY_DAY || '토').trim().charAt(0));
     if (L.dow_(today) === (wd < 0 ? 6 : wd)) {

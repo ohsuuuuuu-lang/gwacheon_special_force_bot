@@ -335,6 +335,7 @@
     var top = h.top3.map(function (x, i) {
       return '<tr><td class="medal">' + medals[i] + '</td><td class="name">' + esc(x.name) + '</td><td>' + esc(x.group) + '</td><td><b>' + x.score + '점</b></td><td>' + pills(ds, x.counts) + '</td></tr>';
     });
+    out += renderAttend(d.attend);
     out += renderMonth(d.month);
     out += card('🎁 오늘 TOP3', table(['순위', '활동자', '조', '점수', '활동내역'], top, '아직 보고가 없습니다'), '', 'red');
 
@@ -369,6 +370,18 @@
     return out;
   }
   function stat(k, v, small) { return '<div class="stat"><div class="k">' + k + '</div><div class="v">' + v + (small ? '<small>' + small + '</small>' : '') + '</div></div>'; }
+
+  function renderAttend(a) {
+    if (!a || !a.isDay) return '';
+    var c = a.counts, body = '<div class="stats">' +
+      stat('출석', c['출석'] + '명') + stat('지각', c['지각'] + '명') + stat('결석', c['결석'] + '명') + stat('미체크', c['미체크'] + '명') + '</div>';
+    if (a.late.length) body += '<div style="margin-top:14px"><div class="muted" style="font-size:14px;margin-bottom:6px">⏰ 지각</div>' + groupChips(a.late, 'late') + '</div>';
+    if (a.absent.length) body += '<div style="margin-top:14px"><div class="muted" style="font-size:14px;margin-bottom:6px">🙅 결석</div>' +
+      table(['활동자', '조', '사유'], a.absent.map(function (x) { return '<tr><td class="name">' + esc(x.name) + '</td><td>' + esc(x.group) + '</td><td>' + esc(x.reason) + '</td></tr>'; })) + '</div>';
+    if (a.uncheckedGroups.length) body += '<div style="margin-top:14px"><div class="muted" style="font-size:14px;margin-bottom:6px">❗ 아직 체크 안 된 조원</div>' + groupChips(a.unchecked) + '</div>';
+    body += '<div style="text-align:center;margin-top:14px"><a href="/attend" style="font-weight:700;color:inherit">📋 출결 체크하러 가기 (조장)</a></div>';
+    return card('📋 오늘 출결', body, '기준 ' + a.time + ' · ' + a.days.join('·'), 'gold');
+  }
 
   function renderMonth(m) {
     if (!m || !m.stages.length) return '';
@@ -423,7 +436,16 @@
     return '<div class="notice">🎁 집계 기간: ' + c.from + ' ~ ' + c.to + ' (평일 ' + c.closedDays + '일)</div>' +
       aggTables(c, '누적현황', '', ['제출일', '제출률', '달성일'], function (p) {
         return '<td>' + p.submitDays + '</td><td>' + rate(p) + '</td><td>' + p.achieveDays + '</td>';
-      });
+      }) + renderAttendCum(d.attendCum);
+  }
+
+  function renderAttendCum(a) {
+    if (!a || !a.days) return '';
+    var rows = a.rows.map(function (p) {
+      return '<tr><td class="name">' + esc(p.name) + '</td><td>' + esc(p.group) + '</td><td>' + p['출석'] + '</td><td>' + p['지각'] + '</td><td>' +
+        (p['결석'] ? '<b style="color:var(--red)">' + p['결석'] + '</b>' : 0) + '</td><td><b>' + (p.rate == null ? '-' : p.rate + '%') + '</b></td></tr>';
+    });
+    return card('📋 출결 누적', table(['활동자', '조', '출석', '지각', '결석', '출석률'], rows) + '<div class="muted" style="margin-top:10px;font-size:14px">출석률 = (출석+지각) ÷ 체크된 날</div>', '출결일 ' + a.days + '일', 'gold');
   }
 
   function renderRules(d) {

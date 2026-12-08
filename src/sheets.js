@@ -3,7 +3,8 @@
  * 구글 시트 읽기/쓰기 (서비스 계정)
  *
  * 시트 구성은 기존 Apps Script 버전과 똑같습니다:
- *   설정 / 명단 / 전도단계 / 휴일 / 보고  (+ 발송기록: 텔레그램 중복 발송 방지용, 없으면 자동 생성)
+ *   설정 / 명단 / 전도단계 / 휴일 / 보고
+ *   (+ 발송기록: 텔레그램 중복 발송 방지용 숨김 탭, 출결: 조장 출결 체크 — 둘 다 없으면 자동 생성)
  */
 const { google } = require('googleapis');
 const { normDate_ } = require('./logic');
@@ -15,7 +16,9 @@ const SHEET = {
   HOLIDAYS: '휴일',
   REPORTS: '보고',
   SENT: '발송기록',
+  ATTEND: '출결',
 };
+const ATTEND_HEADERS = ['날짜', '이름', '조', '상태', '사유', '기록시각'];
 const REPORT_COLS = 12; // 제출시각 ~ 지각 (A:L)
 
 const SHEET_ID = process.env.GOOGLE_SHEET_ID;
@@ -47,18 +50,24 @@ const CACHE_MS = 15 * 1000;
 
 function invalidate() { cache = null; }
 
-async function ensureSentSheet(sheets) {
+async function ensureSheets(sheets) {
   const meta = await sheets.spreadsheets.get({ spreadsheetId: SHEET_ID, fields: 'sheets.properties.title' });
   const titles = meta.data.sheets.map(s => s.properties.title);
-  if (titles.indexOf(SHEET.SENT) >= 0) return;
+  const need = [
+    { title: SHEET.SENT, hidden: true, header: ['발송키', '발송시각'] },
+    { title: SHEET.ATTEND, hidden: false, header: ATTEND_HEADERS },
+  ].filter(x => titles.indexOf(x.title) < 0);
+  if (!need.length) return;
   await sheets.spreadsheets.batchUpdate({
     spreadsheetId: SHEET_ID,
-    requestBody: { requests: [{ addSheet: { properties: { title: SHEET.SENT, hidden: true } } }] },
+    requestBody: { requests: need.map(x => ({ addSheet: { properties: { title: x.title, hidden: x.hidden } } })) },
   });
-  await sheets.spreadsheets.values.update({
-    spreadsheetId: SHEET_ID, range: q(SHEET.SENT) + '!A1:B1', valueInputOption: 'RAW',
-    requestBody: { values: [['발송키', '발송시각']] },
-  });
+  for (const x of need) {
+    await sheets.spreadsheets.values.update({
+      spreadsheetId: SHEET_ID, range: q(x.title) + '!A1', valueInputOption: 'RAW',
+      requestBody: { values: [x.header] },
+    });
+  }
 }
 
 let sentSheetReady = false;
@@ -67,7 +76,7 @@ let sentSheetReady = false;
 async function loadAll({ fresh = false } = {}) {
   if (!fresh && cache && Date.now() - cache.at < CACHE_MS) return cache.data;
   const sheets = await client();
-  if (!sentSheetReady) { await ensureSentSheet(sheets); sentSheetReady = true; }
+  if (!sentSheetReady) { await ensureSheets(sheets); sentSheetReady = true; }
 
   const res = await sheets.spreadsheets.values.batchGet({
     spreadsheetId: SHEET_ID,
@@ -78,10 +87,11 @@ async function loadAll({ fresh = false } = {}) {
       q(SHEET.HOLIDAYS) + '!A:A',
       q(SHEET.REPORTS) + '!A:L',
       q(SHEET.SENT) + '!A:A',
+      q(SHEET.ATTEND) + '!A:F',
     ],
     valueRenderOption: 'FORMATTED_VALUE',
   });
-  const [setV, memV, stV, holV, repV, sentV] = res.data.valueRanges.map(r => (r.values || []).slice(1));
+  const [setV, memV, stV, holV, repV, sentV, attV] = res.data.valueRanges.map(r => (r.values || []).slice(1));
 
   const settings = {};
   setV.forEach(r => { if (str(r[0])) settings[str(r[0])] = str(r[1]); });
@@ -110,7 +120,17 @@ async function loadAll({ fresh = false } = {}) {
 
   const sent = new Set(sentV.map(r => str(r[0])).filter(Boolean));
 
-  const data = { settings, members, stages, holidays, reports, sent };
+  // 출결: 같은 날짜·이름이 여러 줄이면 아래(나중) 줄이 최종
+  const attend = (attV || []).filter(r => normDate_(r[0]) && str(r[1])).map(r => ({
+    date: normDate_(r[0]),
+    name: str(r[1]),
+    group: str(r[2]),
+    status: str(r[3]),
+    reason: str(r[4]),
+    at: str(r[5]),
+  }));
+
+  const data = { settings, members, stages, holidays, reports, sent, attend };
   cache = { at: Date.now(), data };
   return data;
 }
@@ -141,4 +161,17 @@ async function markSent(key, at) {
   if (cache) cache.data.sent.add(key);
 }
 
-module.exports = { loadAll, appendReport, markSent, invalidate };
+async function appendAttendance(rows) {
+  if (!rows.length) return;
+  const sheets = await client();
+  await sheets.spreadsheets.values.append({
+    spreadsheetId: SHEET_ID,
+    range: q(SHEET.ATTEND) + '!A:F',
+    valueInputOption: 'RAW',
+    insertDataOption: 'INSERT_ROWS',
+    requestBody: { values: rows },
+  });
+  invalidate();
+}
+
+module.exports = { loadAll, appendReport, appendAttendance, markSent, invalidate };
