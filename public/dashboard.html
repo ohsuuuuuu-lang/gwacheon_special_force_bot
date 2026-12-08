@@ -191,8 +191,8 @@
   body.theme-plaid .tabs button.on { background:#14532d; box-shadow:0 3px 10px rgba(0,0,0,.3); }
   body.theme-night .nav .date, body.theme-night .foot, body.theme-plaid .nav .date, body.theme-plaid .foot { color:#fff; }
   /* ===== 출결 대시보드 전용 분위기 (보고 대시보드와 구분) ===== */
-  body.att .xmas-side, body.att .xmas-scene, body.att .sleigh, body.att .xmas-lights { display:none !important; }
-  body.att header::after { display:none; }
+  body.att:not(.att-xmas) .xmas-side, body.att:not(.att-xmas) .xmas-scene, body.att:not(.att-xmas) .sleigh, body.att:not(.att-xmas) .xmas-lights { display:none !important; }
+  body.att:not(.att-xmas) header::after { display:none; }
   body.att .stats .stat:nth-child(1) { background:#e8f5ec; } body.att .stats .stat:nth-child(1) .v { color:#16803a; }
   body.att .stats .stat:nth-child(2) { background:#fff4e0; } body.att .stats .stat:nth-child(2) .v { color:#b26a00; }
   body.att .stats .stat:nth-child(3) { background:#fdecec; } body.att .stats .stat:nth-child(3) .v { color:#c62828; }
@@ -229,6 +229,34 @@
   body.att-clean .card { box-shadow:0 1px 2px rgba(15,23,42,.06); }
   body.att-clean .card.gold h2, body.att-clean .card.red h2 { color:#0f172a; border-bottom-color:#e2e8f0; }
   body.att-clean .snow { display:none; }
+  /* D. 그린 크리스마스 (그린 체크 + 빨간 머리말, 크리스마스 장식 유지) */
+  body.att-xmas.att-gplaid { --g:#14532d; --g2:#0f3d21; --gl:#eaf4ec; --red:#b3261e; --red2:#7f1d1d; background:#14532d; }
+  body.att-xmas.att-gplaid::before { opacity:1; background:
+    repeating-linear-gradient(0deg, rgba(0,0,0,.16) 0 22px, transparent 22px 44px), repeating-linear-gradient(90deg, rgba(0,0,0,.16) 0 22px, transparent 22px 44px),
+    repeating-linear-gradient(0deg, transparent 0 20px, rgba(255,255,255,.12) 20px 22px, transparent 22px 44px),
+    repeating-linear-gradient(90deg, transparent 0 20px, rgba(255,255,255,.12) 20px 22px, transparent 22px 44px),
+    repeating-linear-gradient(0deg, transparent 0 9px, rgba(179,38,30,.45) 9px 13px, transparent 13px 44px),
+    repeating-linear-gradient(90deg, transparent 0 9px, rgba(179,38,30,.45) 9px 13px, transparent 13px 44px), #14532d; }
+  body.att-xmas.att-gplaid header { background:linear-gradient(135deg,#b3261e 0%,#7f1d1d 100%); box-shadow:0 6px 18px rgba(0,0,0,.3); }
+  body.att-xmas.att-gplaid .tabs button { border-color:transparent; }
+  body.att-xmas.att-gplaid .tabs button.on { background:#b3261e; box-shadow:0 3px 10px rgba(0,0,0,.3); }
+  body.att-xmas.att-gplaid .nav button { background:#b3261e; } body.att-xmas.att-gplaid .nav button.today { background:#d4a017; color:#3b2a00; }
+  body.att-xmas .nav .date, body.att-xmas .foot { color:#fff; }
+
+  /* E. 상록수 밤 (짙은 초록 + 금빛 별, 크리스마스 장식 유지) */
+  body.att-xmas.att-evergreen { --g:#166534; --g2:#0d3b20; --gl:#ecf6ee; --red:#c0392b; --red2:#7f1d1d; background:#0b2e1a; }
+  body.att-xmas.att-evergreen::before { opacity:1; background:
+    radial-gradient(2px 2px at 10% 15%, #ffe08a 50%, transparent 51%), radial-gradient(1.5px 1.5px at 30% 6%, #fff 50%, transparent 51%),
+    radial-gradient(2px 2px at 52% 20%, #ffe08a 50%, transparent 51%), radial-gradient(1.5px 1.5px at 70% 9%, #fff 50%, transparent 51%),
+    radial-gradient(2.5px 2.5px at 88% 24%, #ffe08a 50%, transparent 51%), radial-gradient(1px 1px at 20% 42%, #fff8 50%, transparent 51%),
+    radial-gradient(1px 1px at 62% 48%, #fff8 50%, transparent 51%), radial-gradient(ellipse at 50% -10%, #1f7a44 0%, transparent 60%),
+    linear-gradient(180deg,#0b2e1a 0%,#0f3d23 60%,#14532d 100%); }
+  body.att-xmas.att-evergreen header { background:linear-gradient(135deg,#166534 0%,#0d3b20 100%); border:2px solid #d4a017; box-shadow:0 0 0 4px rgba(212,160,23,.15), 0 8px 22px rgba(0,0,0,.35); }
+  body.att-xmas.att-evergreen header h1 { color:#ffe08a; }
+  body.att-xmas.att-evergreen header::after { background:repeating-linear-gradient(90deg,#d4a017 0 14px,#166534 14px 28px); }
+  body.att-xmas.att-evergreen .tabs button { border-color:transparent; }
+  body.att-xmas.att-evergreen .tabs button.on { background:#c0392b; box-shadow:0 3px 10px rgba(0,0,0,.3); }
+  body.att-xmas.att-evergreen .nav button.today { background:#d4a017; color:#3b2a00; }
 </style>
 </head>
 <body class="theme-__THEME__">
