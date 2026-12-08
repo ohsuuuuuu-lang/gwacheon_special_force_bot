@@ -301,11 +301,11 @@
   </header>
 
   <div class="nav">
-    <button onclick="move(-1)" aria-label="이전 평일">◀</button>
+    <button onclick="move(-1)" aria-label="이전 날">◀</button>
     <div class="date" id="dateLabel" onclick="pickDate()" title="날짜 선택">-</div>
     <input type="date" id="datePicker" onchange="go(this.value)">
     <button class="today" onclick="go('')">오늘</button>
-    <button onclick="move(1)" aria-label="다음 평일">▶</button>
+    <button onclick="move(1)" aria-label="다음 날">▶</button>
   </div>
 
   <div class="tabs" id="tabs">
@@ -380,7 +380,7 @@
   function go(date) { load(date); }
   function move(n) {
     var d = STATE.date || STATE.data.today;
-    var ok = ATT ? STATE.data.attendDays : [1, 2, 3, 4, 5];
+    var ok = ATT ? STATE.data.attendDays : [1, 2, 3, 4, 5, 6];
     do { d = addDays(d, n); } while (ok.indexOf(dow(d)) < 0);
     load(d);
   }
@@ -470,7 +470,7 @@
       return '<tr><td class="name">' + esc(x.name) + '</td><td>' + esc(x.group) + '</td><td><b>' + x.days + '일 연속</b></td><td>' + x.types.map(function (t) { return '<span class="tag miss">' + esc(t) + '</span>'; }).join(' ') + '</td></tr>';
     });
     out += card('🚶 노방찾기를 시도해주세요!', table(['활동자', '조', '연속', '찾기 유형'], fw, '👍 해당자 없음') +
-      '<div class="muted" style="margin-top:10px;font-size:14px">찾기를 <b>노방 외</b>(지인·온라인·기타)로만 평일 2일 이상 연속 보고한 사람이에요. (그날 만남·따기·복음방을 했으면 제외) 내일은 노방찾기로 도전해 봐요! 💪</div>',
+      '<div class="muted" style="margin-top:10px;font-size:14px">찾기를 <b>노방 외</b>(지인·온라인·기타)로만 2일(보고일) 이상 연속 보고한 사람이에요. (그날 만남·따기·복음방을 했으면 제외) 내일은 노방찾기로 도전해 봐요! 💪</div>',
       fw.length ? fw.length + '명' : '', 'red');
 
     var ut = h.underTarget.map(function (x) {
@@ -481,7 +481,7 @@
       h.underTarget.length + '명 · 일일목표 ' + d.target + '점', 'red');
 
     var st = h.streaks.map(function (x) { return '<tr><td class="name">' + esc(x.name) + '</td><td>' + esc(x.group) + '</td><td>' + x.days + '일</td></tr>'; });
-    out += card('🕯️ 연속 미달성자', table(['활동자', '조', '연속일수'], st, '없음'), '평일 기준');
+    out += card('🕯️ 연속 미달성자', table(['활동자', '조', '연속일수'], st, '없음'), '보고일(월~토) 기준');
     return out;
   }
   function stat(k, v, small) { return '<div class="stat"><div class="k">' + k + '</div><div class="v">' + v + (small ? '<small>' + small + '</small>' : '') + '</div></div>'; }
@@ -565,7 +565,7 @@
 
   function renderWeek(d) {
     var w = d.week;
-    var range = w.days[0].label + ' ~ ' + w.days[4].label;
+    var range = w.days[0].label + ' ~ ' + w.days[w.days.length - 1].label;
     var out = aggTables(w, '주간현황', range, ['제출일', '달성일'], function (p) {
       return '<td>' + p.submitDays + '/' + w.closedDays + '</td><td>' + p.achieveDays + '</td>';
     });
@@ -588,7 +588,7 @@
   function renderCum(d) {
     var c = d.cum;
     var rate = function (p) { return c.closedDays ? Math.round(p.submitDays / c.closedDays * 100) + '%' : '-'; };
-    return '<div class="notice">🎁 집계 기간: ' + c.from + ' ~ ' + c.to + ' (평일 ' + c.closedDays + '일)</div>' +
+    return '<div class="notice">🎁 집계 기간: ' + c.from + ' ~ ' + c.to + ' (보고일 ' + c.closedDays + '일)</div>' +
       aggTables(c, '누적현황', '', ['제출일', '제출률', '달성일'], function (p) {
         return '<td>' + p.submitDays + '</td><td>' + rate(p) + '</td><td>' + p.achieveDays + '</td>';
       });
@@ -610,7 +610,7 @@
     });
     var notes = '<ul class="rule-notes">' +
       '<li>일일목표: 하루 <b>' + d.target + '점</b> 이상이면 달성</li>' +
-      '<li>보고 마감: 평일 <b>' + d.deadline + '</b> (이후 제출은 지각으로 표시)</li>' +
+      '<li>보고 마감: 월~토 <b>' + d.deadline + '</b> (이후 제출은 지각으로 표시)</li>' +
       '<li>월목표 항목은 일일 점수 없이 <b>이번 달 건수</b>로만 집계</li>' +
       '<li>주말·휴일은 미제출/미달성 집계에서 제외</li></ul>';
     return card('📋 점수표 기준', table(['전도단계', '점수', '구분'], rows, '', 'rules') + notes, '', 'gold');

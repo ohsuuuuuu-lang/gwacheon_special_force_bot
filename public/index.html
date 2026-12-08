@@ -124,7 +124,7 @@
 
       $('meta').innerHTML = cfg.todayLabel + ' · 마감 <b>' + cfg.deadline + '</b> · 달성 기준 <b>' + cfg.target + '점</b>';
       if (!cfg.workday) {
-        $('banner').textContent = '오늘은 집계일(평일)이 아닙니다. 보고는 기록되지만 미제출/미달성 집계에는 포함되지 않아요.';
+        $('banner').textContent = '오늘은 집계일(월~토)이 아닙니다. 보고는 기록되지만 미제출/미달성 집계에는 포함되지 않아요.';
         $('banner').classList.remove('hidden');
       }
       $('loading').classList.add('hidden');

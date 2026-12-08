@@ -421,8 +421,8 @@ async function tick() {
       const prev = L.addDays_(today, -1).slice(0, 7);
       jobs.push(['monthly', s.MONTHLY_TIME || '09:00', () => L.msgMonthly_(ctx, prev)]);
     }
-    const wd = L.WEEKDAYS.indexOf(String(s.WEEKLY_DAY || '토').trim().charAt(0));
-    if (L.dow_(today) === (wd < 0 ? 6 : wd)) {
+    const wd = L.WEEKDAYS.indexOf(String(s.WEEKLY_DAY || '일').trim().charAt(0));
+    if (L.dow_(today) === (wd < 0 ? 0 : wd)) {
       jobs.push(['weekly', s.WEEKLY_TIME || '09:00', () => L.msgWeekly_(ctx, L.weeklyTarget_(today))]);
     }
 

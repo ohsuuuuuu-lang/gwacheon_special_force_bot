@@ -98,17 +98,17 @@ function msgDeadline_(ctx, date) {
   return lines.join('\n').trim();
 }
 
-/** 주간보고 대상 주의 금요일: 토·일·월에 보내면 지난주, 화~금이면 이번 주 */
+/** 주간보고 대상 주의 토요일: 일요일이면 방금 끝난 주, 월요일이면 지난주, 화~토면 이번 주 */
 function weeklyTarget_(today) {
   const w = dow_(today);
-  const fri = addDays_(weekStart_(today), 4);
-  return (w === 1) ? addDays_(fri, -7) : fri;
+  const sat = addDays_(weekStart_(today), 5);
+  return (w === 1) ? addDays_(sat, -7) : sat;
 }
 
 function msgWeekly_(ctx, date) {
   const w = computeWeek_(ctx, date);
   const lines = [
-    '📋 <b>주간보고</b> ' + labelDate_(w.days[0].date) + ' ~ ' + labelDate_(w.days[4].date),
+    '📋 <b>주간보고</b> ' + labelDate_(w.days[0].date) + ' ~ ' + labelDate_(w.days[w.days.length - 1].date),
     '',
     '<b>[조별]</b>',
   ];
@@ -224,7 +224,7 @@ function isClosed_(ctx, date) {
   return date < ctx.now.date || (date === ctx.now.date && ctx.now.hm >= ctx.deadline);
 }
 
-/** 연속 미달성 일수 (평일만, 휴일·주말 제외, 집계 시작일 이전 제외) */
+/** 연속 미달성 일수 (보고일 월~토만, 휴일·일요일 제외, 집계 시작일 이전 제외) */
 function streak_(ctx, name, date) {
   let d = isClosed_(ctx, date) ? date : addDays_(date, -1);
   let n = 0;
@@ -239,7 +239,7 @@ function streak_(ctx, name, date) {
   return n;
 }
 
-/** 찾기를 노방이 아닌 유형(지인·온라인·기타 등)으로 이어 간 연속 평일 수 (설정: FIND_OK_TYPES, 기본 '노방') */
+/** 찾기를 노방이 아닌 유형(지인·온라인·기타 등)으로 이어 간 연속 보고일 수 (설정: FIND_OK_TYPES, 기본 '노방') */
 function findWarn_(ctx, date) {
   const stage = ctx.settings.FIND_WARN_STAGE || '찾기';
   const ok = splitList_(ctx.settings.FIND_OK_TYPES || '노방');
@@ -415,11 +415,11 @@ function aggregate_(ctx, reports, dates) {
 
 function computeWeek_(ctx, date) {
   const mon = weekStart_(date);
-  const days = [0, 1, 2, 3, 4].map(i => {
+  const days = [0, 1, 2, 3, 4, 5].map(i => {
     const d = addDays_(mon, i);
     return { date: d, label: labelDate_(d), workday: isWorkday_(d, ctx.holidays), closed: isClosed_(ctx, d) };
   });
-  const fri = days[4].date;
+  const fri = days[days.length - 1].date; // 주의 마지막 보고일(토)
   const targetDays = days.filter(d => d.workday && d.closed && d.date >= ctx.startDate).map(d => d.date);
   const reports = ctx.reports.filter(r => r.date >= mon && r.date <= fri);
   const agg = aggregate_(ctx, reports, targetDays);
@@ -654,13 +654,13 @@ function computeMe_(ctx, name, date) {
   todayRows.forEach(r => { tc[r.stage] = (tc[r.stage] || 0) + 1; });
   const todayScore = todayRows.reduce((a, r) => a + r.score, 0);
 
-  // 이번 주 (월~금) + 순위
-  const mon = weekStart_(date), fri = addDays_(mon, 4);
+  // 이번 주 (월~토) + 순위
+  const mon = weekStart_(date), fri = addDays_(mon, 5);
   const weekAgg = aggregate_(ctx, ctx.reports.filter(r => r.date >= mon && r.date <= fri), []);
   const ranked = weekAgg.personRows.filter(p => p.member).sort((a, b) => b.score - a.score);
   const me = ranked.filter(p => p.name === name)[0];
   const rank = me && me.score > 0 ? ranked.filter(p => p.score > me.score).length + 1 : null;
-  const days = [0, 1, 2, 3, 4].map(i => {
+  const days = [0, 1, 2, 3, 4, 5].map(i => {
     const d = addDays_(mon, i);
     const x = ctx.day(d).get(name);
     const workday = isWorkday_(d, ctx.holidays);
@@ -717,7 +717,7 @@ function msgMonthly_(ctx, month) { // month = 'yyyy-MM' (결산할 달)
   for (let d = from; d.slice(0, 7) === month; d = addDays_(d, 1)) if (isWorkday_(d, ctx.holidays) && d >= ctx.startDate && d <= ctx.now.date) dates.push(d);
   const agg = aggregate_(ctx, ctx.reports.filter(r => r.date >= from && r.date <= to), dates);
   const people = agg.personRows.filter(p => p.member);
-  const lines = ['🗓️ <b>' + mm + '월 결산</b> (평일 ' + dates.length + '일)', ''];
+  const lines = ['🗓️ <b>' + mm + '월 결산</b> (보고일 ' + dates.length + '일)', ''];
 
   lines.push('<b>[조별 점수]</b>');
   agg.groupRows.slice().sort((a, b) => b.score - a.score).forEach((g, i) => lines.push((i + 1) + '위 ' + esc_(g.name) + ' ' + g.score + '점'));
@@ -809,7 +809,9 @@ function d2s_(d) { return d.toISOString().slice(0, 10); }
 function addDays_(s, n) { const d = s2d_(s); d.setUTCDate(d.getUTCDate() + n); return d2s_(d); }
 function dow_(s) { return s2d_(s).getUTCDay(); }
 function weekStart_(s) { const w = dow_(s); return addDays_(s, w === 0 ? -6 : 1 - w); }
-function isWorkday_(s, holidays) { const w = dow_(s); return w >= 1 && w <= 5 && !(holidays && holidays.has(s)); }
+// 보고일: 월~금, 그리고 토요일은 SAT_START 부터 (그 전 토요일은 집계 안 함)
+const SAT_START = '2026-12-09';
+function isWorkday_(s, holidays) { const w = dow_(s); return (w >= 1 && w <= 5 || (w === 6 && s >= SAT_START)) && !(holidays && holidays.has(s)); }
 function labelDate_(s) { const d = s2d_(s); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate() + '(' + WEEKDAYS[d.getUTCDay()] + ')'; }
 
 /** 월목표 단계(신카접수·수신서작성·센터등록 등) 제출 즉시 축하 메시지 */
