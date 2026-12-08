@@ -478,10 +478,17 @@ app.listen(PORT, () => {
         const n = await sheets.repairShiftedRows(tab);
         if (n) console.log('🛠️ ' + tab + ' 탭: 열이 밀린 줄 ' + n + '개를 A열부터 바로잡음');
       }
-      // 일회성 정리 (2026-12-08): 이순영 중복 3건
-      for (const id of ['fa0fb3cf8461', 'afc0cec0b8ef', '58e230c80c04']) {
-        const done = await sheets.cancelReport(id, L.fmtKST(new Date(), 'full') + ' 중복정리');
-        console.log('🧹 취소', id, done ? JSON.stringify(done) : '대상 없음/이미 취소');
+      { // 임시 점검: 모든 단계 같은 날·같은 섭외자 중복
+        const { ctx: cx } = await getCtx({ fresh: true });
+        const groups = new Map();
+        cx.reports.forEach(r => {
+          const k = [r.date, r.name, r.stage, r.prospect.replace(/\s+/g, ''), r.contact].join('|');
+          if (!groups.has(k)) groups.set(k, []);
+          groups.get(k).push(r);
+        });
+        let n = 0;
+        groups.forEach((rs, k) => { if (rs.length > 1) { n++; console.log('🔁', k, JSON.stringify(rs.sort((a, b) => (a.at || '').localeCompare(b.at || '')).map(r => [(r.at || '').slice(11, 16), r.score, r.id]))); } });
+        console.log('🔁 같은 날 중복 묶음', n);
       }
     } catch (e) { console.log('🛠️ 시작 점검 실패', e.message); }
   }, 3000);
