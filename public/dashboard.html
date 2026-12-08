@@ -190,6 +190,45 @@
   body.theme-plaid .tabs button { border-color:transparent; }
   body.theme-plaid .tabs button.on { background:#14532d; box-shadow:0 3px 10px rgba(0,0,0,.3); }
   body.theme-night .nav .date, body.theme-night .foot, body.theme-plaid .nav .date, body.theme-plaid .foot { color:#fff; }
+  /* ===== 출결 대시보드 전용 분위기 (보고 대시보드와 구분) ===== */
+  body.att .xmas-side, body.att .xmas-scene, body.att .sleigh, body.att .xmas-lights { display:none !important; }
+  body.att header::after { display:none; }
+  body.att .stats .stat:nth-child(1) { background:#e8f5ec; } body.att .stats .stat:nth-child(1) .v { color:#16803a; }
+  body.att .stats .stat:nth-child(2) { background:#fff4e0; } body.att .stats .stat:nth-child(2) .v { color:#b26a00; }
+  body.att .stats .stat:nth-child(3) { background:#fdecec; } body.att .stats .stat:nth-child(3) .v { color:#c62828; }
+  body.att .stats .stat:nth-child(4) { background:#f1f3f5; } body.att .stats .stat:nth-child(4) .v { color:#5f6b76; }
+  body.att .nav .date, body.att .foot { color:var(--tx); }
+
+  /* A. 겨울 아침 (아이스 블루) */
+  body.att-ice { --g:#1d4f91; --g2:#173e73; --gl:#eaf2fc; --red:#2f6fbf; --red2:#173e73; --redl:#eef4fb; --goldl:#eef4fb; --line:#dbe6f3; --mu:#64748b; --tx:#1e293b;
+    background:linear-gradient(180deg,#dcebfa 0%,#f3f8fe 45%,#ffffff 100%); }
+  body.att-ice::before { opacity:.6; background-image:radial-gradient(#bcd4ee 1.2px, transparent 1.6px); background-size:26px 26px; }
+  body.att-ice header { background:linear-gradient(135deg,#1d4f91 0%,#0f2f5c 100%); box-shadow:0 8px 22px rgba(15,47,92,.25); }
+  body.att-ice header h1 { color:#fff; }
+  body.att-ice .card.gold h2, body.att-ice .card.red h2 { color:#173e73; border-bottom-color:#cfe0f3; }
+  body.att-ice .snow i { color:#fff; text-shadow:0 0 4px rgba(80,130,200,.8); }
+
+  /* B. 소나무 숲 (딥그린 & 골드) */
+  body.att-forest { --g:#2f5d46; --g2:#1f3d2f; --gl:#eef3ea; --red:#b08a2e; --red2:#1f3d2f; --redl:#f7f1e1; --goldl:#f7f1e1; --line:#e6dfcc; --mu:#6e6a5c;
+    background:#1f3d2f; }
+  body.att-forest::before { opacity:1; background:
+    repeating-linear-gradient(45deg, rgba(255,255,255,.035) 0 2px, transparent 2px 18px),
+    radial-gradient(ellipse at 50% 0%, #2f5d46 0%, transparent 70%), #1f3d2f; }
+  body.att-forest header { background:linear-gradient(135deg,#f3e6c2 0%,#e2cc8f 100%); color:#1f3d2f; box-shadow:0 8px 22px rgba(0,0,0,.3); }
+  body.att-forest header h1 { color:#1f3d2f; text-shadow:none; } body.att-forest header .sub { color:#3b4a3f; opacity:1; }
+  body.att-forest .card.gold h2, body.att-forest .card.red h2 { color:#5b4a12; border-bottom-color:#ead9a6; }
+  body.att-forest .tabs button.on { background:#b08a2e; border-color:#b08a2e; }
+  body.att-forest .nav .date, body.att-forest .foot { color:#f3e6c2; }
+  body.att-forest .snow { display:none; }
+
+  /* C. 심플 네이비 (장식 없음) */
+  body.att-clean { --g:#334155; --g2:#1e293b; --gl:#f1f5f9; --red:#1e293b; --red2:#1e293b; --redl:#f8fafc; --goldl:#f8fafc; --line:#e2e8f0; --mu:#64748b; --tx:#0f172a; background:#eef1f5; }
+  body.att-clean::before { display:none; }
+  body.att-clean header { background:#1e293b; box-shadow:none; border-radius:12px; }
+  body.att-clean header .lights { display:none; }
+  body.att-clean .card { box-shadow:0 1px 2px rgba(15,23,42,.06); }
+  body.att-clean .card.gold h2, body.att-clean .card.red h2 { color:#0f172a; border-bottom-color:#e2e8f0; }
+  body.att-clean .snow { display:none; }
 </style>
 </head>
 <body class="theme-__THEME__">
@@ -231,6 +270,8 @@
   var STATE = { date: INIT.date || '', tab: INIT.tab || 'home', data: null };
   var ATT = INIT.mode === 'attend';
   if (ATT) {
+    document.body.className = 'att att-' + (INIT.attTheme || 'ice');
+    document.querySelector('header .lights').textContent = '📋 ✏️ ⏰ ✅';
     document.title = '특전대 출결 대시보드';
     document.getElementById('title').textContent = '신학 선봉 특전대 출결 대시보드';
     document.getElementById('tabs').innerHTML =
@@ -267,7 +308,8 @@
       .then(function (d) {
         if (d.error) throw new Error(d.error);
         STATE.data = d; STATE.date = d.date;
-        if (d.theme) document.body.className = 'theme-' + d.theme;
+        if (ATT) document.body.className = 'att att-' + (d.attTheme || 'ice');
+        else if (d.theme) document.body.className = 'theme-' + d.theme;
         var q = '?date=' + d.date + (STATE.tab !== 'home' ? '&tab=' + STATE.tab : '');
         history.replaceState(null, '', location.pathname + q);
         render();

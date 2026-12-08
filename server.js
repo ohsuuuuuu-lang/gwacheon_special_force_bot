@@ -30,6 +30,7 @@ const PUBLIC_URL = (process.env.PUBLIC_URL ||
   (process.env.RAILWAY_PUBLIC_DOMAIN ? 'https://' + process.env.RAILWAY_PUBLIC_DOMAIN : '')).replace(/\/+$/, '');
 const ADMIN_KEY = process.env.ADMIN_KEY || '';
 const THEMES = { '1': 'cream', '2': 'night', '3': 'plaid' };
+const ATT_THEMES = { '1': 'ice', '2': 'forest', '3': 'clean' };
 
 /* ---------- 공통 ---------- */
 
@@ -79,14 +80,15 @@ app.get('/attend', (req, res) => res.type('html').send(ATTEND_HTML));
 
 function sendDashboard(mode) {
   return async (req, res) => {
-    let theme = 'plaid';
-    try { const { data } = await getCtx(); theme = THEMES[String(data.settings.THEME || '3').trim()] || 'plaid'; } catch (e) { /* 기본 테마 */ }
+    let theme = 'plaid', settingsCache = {};
+    try { const { data } = await getCtx(); settingsCache = data.settings; theme = THEMES[String(data.settings.THEME || '3').trim()] || 'plaid'; } catch (e) { /* 기본 테마 */ }
     const tabs = mode === 'attend' ? ['home', 'month', 'cum'] : ['home', 'week', 'cum'];
     const init = {
       mode,
       date: isDate(req.query.date) ? req.query.date : '',
       tab: tabs.indexOf(req.query.tab) >= 0 ? req.query.tab : 'home',
       theme,
+      attTheme: ATT_THEMES[String(settingsCache.ATTEND_THEME || '1').trim()] || 'ice',
     };
     res.type('html').send(DASH_HTML
       .replace('__INIT_JSON__', JSON.stringify(init).replace(/</g, '\\u003c'))
@@ -223,6 +225,7 @@ app.get('/api/dashboard', async (req, res) => {
       : L.computeDashboard_(ctx, date);
     out.formUrl = PUBLIC_URL ? PUBLIC_URL + '/' : '/';
     out.theme = THEMES[String(data.settings.THEME || '3').trim()] || 'plaid';
+    out.attTheme = ATT_THEMES[String(data.settings.ATTEND_THEME || '1').trim()] || 'ice';
     res.json(out);
   } catch (err) {
     console.error('대시보드 오류:', err);
