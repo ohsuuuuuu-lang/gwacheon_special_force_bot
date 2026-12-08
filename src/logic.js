@@ -86,11 +86,7 @@ function msgDeadline_(ctx, date) {
   }
   const under = h.underTarget.filter(x => x.submitted);
   if (under.length) {
-    lines.push('⚠️ <b>미달성 (기준 ' + ctx.target + '점)</b>');
-    ctx.groups.forEach(g => under.filter(x => x.group === g).forEach(x => {
-      lines.push('• ' + esc_(x.name) + '(' + esc_(g) + ') ' + x.score + '점 — ' + countsText_(ctx, x.counts));
-    }));
-    lines.push('');
+    lines.push('⚠️ <b>미달성 (' + under.length + '명 · 기준 ' + ctx.target + '점)</b>', byGroupLines_(ctx, under), '');
   }
   if (h.top3.length) {
     lines.push('🏆 <b>오늘 TOP3</b>');
