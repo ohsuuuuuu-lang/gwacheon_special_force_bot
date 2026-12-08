@@ -152,7 +152,12 @@ async function appendReport(row) {
     insertDataOption: 'INSERT_ROWS',
     requestBody: { values: [row.slice(0, REPORT_COLS)] },
   });
-  invalidate();
+  // 방금 쓴 줄을 캐시에 바로 넣어 둡니다 (시트를 곧바로 다시 읽으면 가끔 새 줄이 늦게 보여서)
+  if (cache) {
+    cache.data.reports.push({ id: str(row[12]), at: str(row[0]), date: str(row[1]), name: str(row[2]), group: str(row[3]),
+      type: str(row[6]), stage: str(row[7]), score: Number(row[10]) || 0, late: str(row[11]).toUpperCase() === 'Y' });
+    cache.at = Date.now();
+  }
 }
 
 async function markSent(key, at) {
@@ -177,7 +182,10 @@ async function appendAttendance(rows) {
     insertDataOption: 'INSERT_ROWS',
     requestBody: { values: rows },
   });
-  invalidate();
+  if (cache) {
+    rows.forEach(r => cache.data.attend.push({ date: str(r[0]), name: str(r[1]), group: str(r[2]), status: str(r[3]), reason: str(r[4]), at: str(r[5]) }));
+    cache.at = Date.now();
+  }
 }
 
 /** 보고 취소: ID 로 줄을 찾아 N칸(취소)에 시각 기록. 돌려주는 값: { date, name, stage } 또는 null */
@@ -193,7 +201,7 @@ async function cancelReport(id, at) {
       spreadsheetId: SHEET_ID, range: q(SHEET.REPORTS) + '!N' + (i + 1), valueInputOption: 'RAW',
       requestBody: { values: [[at]] },
     });
-    invalidate();
+    if (cache) { cache.data.reports = cache.data.reports.filter(x => x.id !== id); cache.at = Date.now(); }
     return { date: normDate_(r[1]) || normDate_(r[0]), name: str(r[2]), stage: str(r[7]) };
   }
   return null;

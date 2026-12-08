@@ -101,6 +101,8 @@ const isDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
 
 const app = express();
 app.use(express.json({ limit: '50kb' }));
+// API 응답은 브라우저가 저장해 두지 않게 (항상 최신)
+app.use('/api', (req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 app.use(express.text({ type: 'text/plain', limit: '50kb' })); // 예전 폼(text/plain) 호환
 
 const FORM_HTML = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
@@ -188,7 +190,7 @@ app.post('/api/report', async (req, res) => {
       await sheets.appendReport([L.fmtKST(now, 'full'), date, name, member.group, prospect, contact, type, stage, next, content, st.score, late ? 'Y' : '', id]);
     } catch (err) { alertAdmin('보고 저장 실패', err.message); throw new Error('저장하지 못했습니다. 잠시 후 다시 시도해 주세요.'); }
 
-    const after = (await getCtx({ fresh: true })).ctx;
+    const after = (await getCtx()).ctx;
 
     // 월목표 단계(신카접수·수신서작성·센터등록 등)는 즉시 단톡방에 축하 메시지
     if (st.monthly) {
@@ -266,7 +268,7 @@ app.post('/api/report/cancel', async (req, res) => {
     if (r.date !== today) throw new Error('오늘 낸 보고만 취소할 수 있어요. 지난 보고는 관리자에게 말해 주세요.');
     const done = await sheets.cancelReport(id, L.fmtKST(new Date(), 'full'));
     if (!done) throw new Error('이미 취소된 보고입니다.');
-    const { ctx } = await getCtx({ fresh: true });
+    const { ctx } = await getCtx();
     const mine = ctx.day(today).get(r.name) || { score: 0, count: 0 };
     res.json({ ok: true, name: r.name, stage: r.stage, todayScore: mine.score, todayCount: mine.count, target: ctx.target });
   } catch (err) {

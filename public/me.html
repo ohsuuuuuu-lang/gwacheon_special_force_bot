@@ -90,7 +90,7 @@
 
   function load(name) {
     $('view').innerHTML = '<div class="card loading">불러오는 중…</div>';
-    fetch('/api/me?name=' + encodeURIComponent(name) + (q.get('date') ? '&date=' + q.get('date') : ''))
+    fetch('/api/me?name=' + encodeURIComponent(name) + (q.get('date') ? '&date=' + q.get('date') : '') + '&t=' + Date.now(), { cache: 'no-store' })
       .then(function (r) { return r.json(); })
       .then(function (d) { if (!d.ok) throw new Error(d.error); render(d); })
       .catch(function (e) { $('view').innerHTML = '<div class="card empty">' + esc(e.message) + '</div>'; });
