@@ -462,6 +462,19 @@ app.listen(PORT, () => {
         const n = await sheets.repairShiftedRows(tab);
         if (n) console.log('🛠️ ' + tab + ' 탭: 열이 밀린 줄 ' + n + '개를 A열부터 바로잡음');
       }
+      // 일회성 정리 (2026-12-08): 오류로 다시 낸 중복 보고 5건 취소
+      {
+        const targets = [['김경화', '찾기', '정순동', '2026-12-08 21:02'], ['황윤희', '찾기', '유인숙', '2026-12-08 21:07'],
+          ['정효리', '따기', '김학수', '2026-12-08 21:12'], ['강성은', '찾기', '임혜진', '2026-12-08 21:18'], ['이순영', '복음방', '강선자', '2026-12-08 22:08']];
+        const { ctx: cx } = await getCtx({ fresh: true });
+        for (const [nm, st, pr, at] of targets) {
+          const r = cx.reports.filter(x => x.name === nm && x.stage === st && x.prospect.replace(/\s+/g, '') === pr && (x.at || '').slice(0, 16) === at)[0];
+          if (!r) { console.log('🧹 대상 없음(이미 취소?)', nm, st, pr, at); continue; }
+          if (!r.id) { console.log('🧹 ID 없음', nm, st, pr, at); continue; }
+          const done = await sheets.cancelReport(r.id, L.fmtKST(new Date(), 'full') + ' 중복정리');
+          console.log('🧹 취소', done ? 'OK' : '실패', nm, st, pr, at, r.score + '점');
+        }
+      }
       {
         const { ctx: c0 } = await getCtx({ fresh: true });
         const seen = new Map(); let n = 0;
