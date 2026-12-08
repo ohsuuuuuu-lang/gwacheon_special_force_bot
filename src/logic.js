@@ -20,6 +20,8 @@ function fmtKST(d, kind) {
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
 /** 기본 공휴일 (시트 '휴일' 탭에 적은 날짜와 합쳐서 씀). 그 밖의 공휴일은 휴일 탭에 추가 */
+// 2026-12-08까지의 일일목표 (12/9부터는 설정 탭 TARGET_SCORE)
+const OLD_TARGET = 6, OLD_TARGET_UNTIL = '2026-12-09';
 const BUILTIN_HOLIDAYS = ['2026-12-25', '2027-01-01'];
 
 function esc_(s) {
@@ -86,7 +88,7 @@ function msgDeadline_(ctx, date) {
   }
   const under = h.underTarget.filter(x => x.submitted);
   if (under.length) {
-    lines.push('⚠️ <b>미달성 (' + under.length + '명 · 기준 ' + ctx.target + '점)</b>', byGroupLines_(ctx, under), '');
+    lines.push('⚠️ <b>미달성 (' + under.length + '명 · 기준 ' + ctx.targetOn(date) + '점)</b>', byGroupLines_(ctx, under), '');
   }
   if (h.top3.length) {
     lines.push('🏆 <b>오늘 TOP3</b>');
@@ -154,6 +156,20 @@ function buildCtx_(data) {
   const stageScore = new Map(data.stages.map(x => [x.name, x.score]));
   const memberGroup = new Map(data.members.map(m => [m.name, m.group]));
   const startDate = normDate_(s.START_DATE) || '2000-01-01';
+  // 일일목표는 날짜별로. 설정 TARGET_HISTORY('2026-12-01=6, 2026-12-09=3' — 그 날짜부터 적용)가 있으면 그것,
+  // 없으면 2026-12-08까지는 6점, 그 뒤는 설정 탭 TARGET_SCORE
+  const curTarget = Number(s.TARGET_SCORE) || 0;
+  const targetHist = String(s.TARGET_HISTORY || '').split(/[,\n]/).map(x => x.split('='))
+    .filter(x => normDate_(x[0]) && String(x[1] || '').trim()).map(x => [normDate_(x[0]), Number(x[1]) || 0])
+    .sort((a, b) => a[0].localeCompare(b[0]));
+  function targetOn(d) {
+    if (targetHist.length) {
+      let t = curTarget;
+      targetHist.forEach(h => { if (h[0] <= d) t = h[1]; });
+      return t;
+    }
+    return d < OLD_TARGET_UNTIL ? OLD_TARGET : curTarget;
+  }
 
   const reports = data.reports
     .filter(r => r.date && r.date >= startDate)
@@ -185,7 +201,8 @@ function buildCtx_(data) {
   const empty = new Map();
   return {
     settings: s,
-    target: Number(s.TARGET_SCORE) || 0,
+    target: targetOn((data.now && data.now.date) || todayStr_()),
+    targetOn: targetOn,
     deadline: normHM_(s.DEADLINE) || '23:00',
     startDate: startDate,
     members: members,
@@ -217,7 +234,7 @@ function streak_(ctx, name, date) {
   for (let i = 0; i < 500 && d >= ctx.startDate; i++) {
     if (isWorkday_(d, ctx.holidays)) {
       const x = ctx.day(d).get(name);
-      if (x && x.score >= ctx.target) break;
+      if (x && x.score >= ctx.targetOn(d)) break;
       n++;
     }
     d = addDays_(d, -1);
@@ -290,7 +307,7 @@ function computeHome_(ctx, date) {
       active: rows.length,
       total: total,
       avg: rows.length ? Math.round((total / rows.length) * 10) / 10 : 0,
-      achievers: rows.filter(r => r.score >= ctx.target).length,
+      achievers: rows.filter(r => r.score >= ctx.targetOn(date)).length,
       members: ctx.members.length,
     },
     top3: rows.slice()
@@ -299,12 +316,12 @@ function computeHome_(ctx, date) {
       .map(r => ({ name: r.name, group: r.group, score: r.score, count: r.count, counts: dailyCounts_(ctx, r.counts) })),
     groupRank: Object.keys(groupScore)
       .filter(g => g !== '미분류' || groupScore[g] > 0)
-      .map(g => ({ name: g, score: groupScore[g], max: ctx.members.filter(m => m.group === g).length * ctx.target }))
+      .map(g => ({ name: g, score: groupScore[g], max: ctx.members.filter(m => m.group === g).length * ctx.targetOn(date) }))
       .sort((a, b) => b.score - a.score),
     notSubmitted: workday ? memberDay.filter(x => !x.submitted) : [],
     late: rows.filter(r => !r.onTime).map(r => ({ name: r.name, group: r.group })),
     underTarget: workday
-      ? memberDay.filter(x => x.score < ctx.target)
+      ? memberDay.filter(x => x.score < ctx.targetOn(date))
         .sort((a, b) => ctx.groups.indexOf(a.group) - ctx.groups.indexOf(b.group) || sortKo_(a, b))
       : [],
     findWarn: findWarn_(ctx, date),
@@ -383,7 +400,7 @@ function aggregate_(ctx, reports, dates) {
     dates.forEach(d => {
       const x = ctx.day(d).get(name);
       if (x) submitDays++;
-      if (x && x.score >= ctx.target) achieveDays++;
+      if (x && x.score >= ctx.targetOn(d)) achieveDays++;
     });
     return Object.assign({ name: name, submitDays: submitDays, achieveDays: achieveDays }, p);
   });
@@ -417,7 +434,7 @@ function computeWeek_(ctx, date) {
     cells: days.map(d => {
       if (!d.workday) return { s: 'off' };
       const x = ctx.day(d.date).get(m.name);
-      if (x) return { s: x.score >= ctx.target ? 'ok' : 'under', score: x.score, late: !x.onTime };
+      if (x) return { s: x.score >= ctx.targetOn(d.date) ? 'ok' : 'under', score: x.score, late: !x.onTime };
       if (!d.closed || d.date < ctx.startDate) return { s: 'wait' };
       return { s: 'miss' };
     }),
@@ -651,7 +668,7 @@ function computeMe_(ctx, name, date) {
     const x = ctx.day(d).get(name);
     const workday = isWorkday_(d, ctx.holidays);
     return { date: d, label: labelDate_(d), workday: workday, score: x ? x.score : 0, submitted: !!x,
-      state: !workday ? 'off' : x ? (x.score >= ctx.target ? 'ok' : 'under') : (d > date || (d === date && !isClosed_(ctx, d)) ? 'wait' : 'miss') };
+      state: !workday ? 'off' : x ? (x.score >= ctx.targetOn(d) ? 'ok' : 'under') : (d > date || (d === date && !isClosed_(ctx, d)) ? 'wait' : 'miss') };
   });
 
   // 이번 달
@@ -664,7 +681,7 @@ function computeMe_(ctx, name, date) {
     if (isWorkday_(d, ctx.holidays) && isClosed_(ctx, d) && d >= ctx.startDate) workdays.push(d);
   }
   const submitDays = workdays.filter(d => ctx.day(d).has(name)).length;
-  const achieveDays = workdays.filter(d => { const x = ctx.day(d).get(name); return x && x.score >= ctx.target; }).length;
+  const achieveDays = workdays.filter(d => { const x = ctx.day(d).get(name); return x && x.score >= ctx.targetOn(d); }).length;
 
   // 출결 (이번 달)
   const att = computeAttendCum_(ctx, mFrom, mTo).rows.filter(p => p.name === name)[0] || { 출석: 0, 지각: 0, 결석: 0, rate: null };
@@ -675,13 +692,13 @@ function computeMe_(ctx, name, date) {
   // 알림
   const warn = [];
   const under = streak_(ctx, name, date);
-  if (under >= 2 && todayScore < ctx.target) warn.push('🕯️ ' + under + '일 연속 미달성이에요. 오늘은 ' + ctx.target + '점 꼭 채워봐요!');
+  if (under >= 2 && todayScore < ctx.targetOn(date)) warn.push('🕯️ ' + under + '일 연속 미달성이에요. 오늘은 ' + ctx.targetOn(date) + '점 꼭 채워봐요!');
   const fw = findWarn_(ctx, date).filter(x => x.name === name)[0];
   if (fw) warn.push('🚶 ' + fw.days + '일째 ' + fw.types.join('·') + ' 찾기만 했어요. 노방찾기를 시도해 주세요!');
   if (attStreak) warn.push((attStreak.dates[0] && sk.late.indexOf(attStreak) >= 0 ? '⏰ 지각 ' : '🙅 결석 ') + attStreak.days + '회 연속이에요.');
 
   return {
-    name: name, group: m.group, date: date, label: labelDate_(date), target: ctx.target, deadline: ctx.deadline,
+    name: name, group: m.group, date: date, label: labelDate_(date), target: ctx.targetOn(date), deadline: ctx.deadline,
     workday: isWorkday_(date, ctx.holidays), dailyStages: ds, monthlyStages: ctx.monthlyStages,
     today: {
       score: todayScore, counts: tc,
@@ -747,7 +764,7 @@ function computeDashboard_(ctx, date) {
     date: date,
     label: labelDate_(date),
     today: ctx.now.date,
-    target: ctx.target,
+    target: ctx.targetOn(date),
     deadline: ctx.deadline,
     formUrl: ctx.settings.FORM_URL || '',
     dailyStages: ctx.dailyStages,
