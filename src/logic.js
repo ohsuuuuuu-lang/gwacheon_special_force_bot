@@ -619,11 +619,12 @@ function computeAttendDashboard_(ctx, date) {
 
 /* ---------- 내 현황 (개인 페이지) ---------- */
 
-/** 같은 활동자가 같은 섭외자를 같은 단계(찾기·따기 등)로 이미 보고했는지. 있으면 그 보고, 없으면 null
- *  설정 DUP_STAGES (기본 '찾기,따기'). 연락처가 둘 다 적혀 있고 다르면 다른 사람으로 봅니다. */
+/** 같은 활동자가 같은 섭외자를 같은 단계로 이미 보고했는지. 있으면 그 보고, 없으면 null
+ *  만남·복음방처럼 여러 번 가능한 단계는 설정 DUP_OK_STAGES (기본 '만남,복음방') — 그 외 단계는 모두 중복을 막습니다.
+ *  연락처가 둘 다 적혀 있고 다르면 다른 사람으로 봅니다. */
 function findDuplicate_(ctx, name, stage, prospect, contact) {
-  const stages = splitList_(ctx.settings.DUP_STAGES || '찾기,따기');
-  if (stages.indexOf(stage) < 0) return null;
+  const okStages = splitList_(ctx.settings.DUP_OK_STAGES || '만남,복음방');
+  if (okStages.indexOf(stage) >= 0) return null;
   const norm = v => String(v || '').replace(/\s+/g, '');
   const p = norm(prospect);
   if (!p) return null;
