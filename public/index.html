@@ -41,6 +41,7 @@
   .btn4 { width:100%; margin-top:18px; padding:10px; border:0; background:none; color:var(--mu); font-size:14px; text-decoration:underline; cursor:pointer; font-family:inherit; }
   .btn4:disabled { opacity:.5; cursor:wait; }
   .hidden { display:none; }
+  .stage-notice { margin-top:10px; padding:14px 16px; border-radius:12px; background:#fff1f2; border:2px solid #e11d48; color:#9f1239; font-weight:800; font-size:16px; line-height:1.5; white-space:pre-line; }
 </style>
 </head>
 <body>
@@ -76,6 +77,7 @@
     <div class="act">
     <label class="t" for="stage">🌱 전도단계</label>
     <select id="stage" required><option value="">선택하세요</option></select>
+    <div id="stageNotice" class="stage-notice hidden"></div>
 
     <label class="t">🤝 다음 만남</label>
     <div class="radios">
@@ -145,6 +147,12 @@
       $('meta').textContent = '';
     });
 
+  function showStageNotice() {
+    var t = CFG && CFG.stageNotices && CFG.stageNotices[$('stage').value];
+    $('stageNotice').textContent = t || '';
+    $('stageNotice').classList.toggle('hidden', !t);
+  }
+  $('stage').addEventListener('change', showStageNotice);
   function isNoAct() { return $('type').value === '미활동'; }
   $('type').addEventListener('change', function () {
     var na = isNoAct();
@@ -223,6 +231,7 @@
     $('canceled').classList.add('hidden');
     ['prospect', 'contact', 'type', 'stage', 'content', 'reason'].forEach(function (id) { $(id).value = ''; });
     $('type').dispatchEvent(new Event('change'));
+    showStageNotice();
     Array.prototype.forEach.call(document.querySelectorAll('input[name=next]'), function (r) { r.checked = false; });
     $('done').classList.add('hidden');
     $('form').classList.remove('hidden');
