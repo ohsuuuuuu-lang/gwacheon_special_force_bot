@@ -456,6 +456,10 @@ app.listen(PORT, () => {
   // 진단: 보고 탭 마지막 줄들과 오늘 집계
   setTimeout(async () => {
     try {
+      for (const tab of [sheets.SHEET.REPORTS, sheets.SHEET.ATTEND, sheets.SHEET.SENT]) {
+        const n = await sheets.repairShiftedRows(tab);
+        if (n) console.log('🛠️ ' + tab + ' 탭: 열이 밀린 줄 ' + n + '개를 A열부터 바로잡음');
+      }
       const t = await sheets.rawReportTail(8);
       console.log('🔎 보고 탭 줄 수', t.total, '머리글', JSON.stringify(t.header));
       t.tail.forEach(x => console.log('🔎 row', x.row, JSON.stringify(x.r.map(v => String(v).slice(0, 25)))));

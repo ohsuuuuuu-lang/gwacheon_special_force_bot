@@ -143,15 +143,55 @@ async function loadAll({ fresh = false } = {}) {
 
 /* ---------- 쓰기 ---------- */
 
-async function appendReport(row) {
+/* ---------- 줄 추가: 항상 A열부터 (values.append 의 표 자동 감지가 열을 밀어내는 문제 방지) ---------- */
+let sheetIds = null;
+async function sheetIdOf(sheets, title) {
+  if (!sheetIds || sheetIds[title] == null) {
+    const meta = await sheets.spreadsheets.get({ spreadsheetId: SHEET_ID, fields: 'sheets.properties(sheetId,title)' });
+    sheetIds = {};
+    meta.data.sheets.forEach(x => { sheetIds[x.properties.title] = x.properties.sheetId; });
+  }
+  if (sheetIds[title] == null) throw new Error('시트 탭이 없습니다: ' + title);
+  return sheetIds[title];
+}
+async function appendRowsA(title, rows) {
   const sheets = await client();
-  await sheets.spreadsheets.values.append({
+  const sheetId = await sheetIdOf(sheets, title);
+  await sheets.spreadsheets.batchUpdate({
     spreadsheetId: SHEET_ID,
-    range: q(SHEET.REPORTS) + '!A:N',
-    valueInputOption: 'RAW',
-    insertDataOption: 'INSERT_ROWS',
-    requestBody: { values: [row.slice(0, REPORT_COLS)] },
+    requestBody: { requests: [{ appendCells: {
+      sheetId, fields: 'userEnteredValue',
+      rows: rows.map(r => ({ values: r.map(v => (typeof v === 'number' && isFinite(v))
+        ? { userEnteredValue: { numberValue: v } }
+        : { userEnteredValue: { stringValue: String(v == null ? '' : v) } }) })),
+    } }] },
   });
+}
+
+/** 열이 오른쪽으로 밀려 저장된 줄(A칸이 비어 있음)을 A열부터 다시 맞춥니다. 고친 줄 수를 돌려줌 */
+async function repairShiftedRows(title) {
+  const sheets = await client();
+  const res = await sheets.spreadsheets.values.get({ spreadsheetId: SHEET_ID, range: q(title) + '!A:AD' });
+  const rows = res.data.values || [];
+  const data = [];
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i] || [];
+    if (str(r[0])) continue;
+    const k = r.findIndex(v => str(v));
+    if (k <= 0) continue;
+    const fixed = r.slice(k);
+    while (fixed.length < 30) fixed.push('');
+    data.push({ range: q(title) + '!A' + (i + 1) + ':AD' + (i + 1), values: [fixed] });
+  }
+  if (data.length) {
+    await sheets.spreadsheets.values.batchUpdate({ spreadsheetId: SHEET_ID, requestBody: { valueInputOption: 'RAW', data } });
+    invalidate();
+  }
+  return data.length;
+}
+
+async function appendReport(row) {
+  await appendRowsA(SHEET.REPORTS, [row.slice(0, REPORT_COLS)]);
   // 방금 쓴 줄을 캐시에 바로 넣어 둡니다 (시트를 곧바로 다시 읽으면 가끔 새 줄이 늦게 보여서)
   if (cache) {
     cache.data.reports.push({ id: str(row[12]), at: str(row[0]), date: str(row[1]), name: str(row[2]), group: str(row[3]),
@@ -161,27 +201,13 @@ async function appendReport(row) {
 }
 
 async function markSent(key, at) {
-  const sheets = await client();
-  await sheets.spreadsheets.values.append({
-    spreadsheetId: SHEET_ID,
-    range: q(SHEET.SENT) + '!A:B',
-    valueInputOption: 'RAW',
-    insertDataOption: 'INSERT_ROWS',
-    requestBody: { values: [[key, at]] },
-  });
+  await appendRowsA(SHEET.SENT, [[key, at]]);
   if (cache) cache.data.sent.add(key);
 }
 
 async function appendAttendance(rows) {
   if (!rows.length) return;
-  const sheets = await client();
-  await sheets.spreadsheets.values.append({
-    spreadsheetId: SHEET_ID,
-    range: q(SHEET.ATTEND) + '!A:F',
-    valueInputOption: 'RAW',
-    insertDataOption: 'INSERT_ROWS',
-    requestBody: { values: rows },
-  });
+  await appendRowsA(SHEET.ATTEND, rows);
   if (cache) {
     rows.forEach(r => cache.data.attend.push({ date: str(r[0]), name: str(r[1]), group: str(r[2]), status: str(r[3]), reason: str(r[4]), at: str(r[5]) }));
     cache.at = Date.now();
@@ -215,4 +241,4 @@ async function rawReportTail(n) {
   return { total: rows.length, header: rows[0], tail: rows.slice(-n).map((r, i) => ({ row: rows.length - n + i + 1, r })) };
 }
 
-module.exports = { rawReportTail, loadAll, appendReport, appendAttendance, cancelReport, markSent, invalidate };
+module.exports = { repairShiftedRows, SHEET, rawReportTail, loadAll, appendReport, appendAttendance, cancelReport, markSent, invalidate };
