@@ -257,6 +257,32 @@
   body.att-xmas.att-evergreen .tabs button { border-color:transparent; }
   body.att-xmas.att-evergreen .tabs button.on { background:#c0392b; box-shadow:0 3px 10px rgba(0,0,0,.3); }
   body.att-xmas.att-evergreen .nav button.today { background:#d4a017; color:#3b2a00; }
+  /* ===== 새해 (1월) ===== */
+  body.ny .xmas-side, body.ny .xmas-scene, body.ny .sleigh, body.ny .xmas-lights, body.ny .snow { display:none !important; }
+  body.ny header::after { background:repeating-linear-gradient(90deg,#d4a017 0 14px,transparent 14px 28px); height:5px; }
+  body.ny .nav .date, body.ny .foot { color:#fff; }
+  body.ny .tabs button { border-color:transparent; }
+  body.ny .card.gold h2 { background:#fff6d8; color:#7a4b00; border-bottom-color:#f0dd9c; }
+  /* 활동보고: 일출 */
+  body.ny-sun { --g:#1e3a8a; --g2:#172554; --gl:#eef2ff; --red:#c2410c; --red2:#9a3412; --redl:#fff1e6; background:#0f1e4a; }
+  body.ny-sun::before { opacity:1; background:
+    radial-gradient(circle at 50% 108%, #ffd27a 0 90px, #ffb347 91px 120px, rgba(255,150,60,.55) 121px 200px, transparent 330px),
+    linear-gradient(180deg,#0b1640 0%,#1e3a8a 38%,#7c3aed 62%,#f97316 86%,#fbbf24 100%); }
+  body.ny-sun header { background:linear-gradient(135deg,#b91c1c 0%,#7f1d1d 100%); border:2px solid #d4a017; box-shadow:0 8px 22px rgba(0,0,0,.35); }
+  body.ny-sun header h1 { color:#ffe8a3; }
+  body.ny-sun .tabs button.on { background:#b91c1c; box-shadow:0 3px 10px rgba(0,0,0,.3); }
+  body.ny-sun .nav button { background:#1e3a8a; } body.ny-sun .nav button.today { background:#d4a017; color:#3b2a00; }
+  /* 출결: 복주머니 */
+  body.ny-bok { --g:#9f1239; --g2:#7f1d1d; --gl:#fff1f2; --red:#b91c1c; --red2:#7f1d1d; --redl:#fff1f2; background:#8f1d2c; }
+  body.ny-bok::before { opacity:1; background:
+    radial-gradient(circle at 25% 25%, rgba(255,215,120,.22) 0 3px, transparent 4px) 0 0/36px 36px,
+    radial-gradient(circle at 75% 75%, rgba(255,215,120,.22) 0 3px, transparent 4px) 0 0/36px 36px,
+    repeating-linear-gradient(45deg, rgba(0,0,0,.06) 0 2px, transparent 2px 18px), #8f1d2c; }
+  body.ny-bok header { background:linear-gradient(135deg,#fef3c7 0%,#f5d77a 100%); border:2px solid #b45309; color:#7f1d1d; box-shadow:0 8px 22px rgba(0,0,0,.3); }
+  body.ny-bok header h1 { color:#7f1d1d; text-shadow:none; } body.ny-bok header .sub { color:#7c2d12; opacity:1; }
+  body.ny-bok header::after { background:repeating-linear-gradient(90deg,#b91c1c 0 14px,#d4a017 14px 28px); }
+  body.ny-bok .tabs button.on { background:#d4a017; color:#3b2a00; }
+  body.ny-bok .nav button { background:#7f1d1d; } body.ny-bok .nav button.today { background:#d4a017; color:#3b2a00; }
 </style>
 </head>
 <body class="theme-__THEME__">
@@ -297,9 +323,16 @@
   var INIT = __INIT_JSON__;
   var STATE = { date: INIT.date || '', tab: INIT.tab || 'home', data: null };
   var ATT = INIT.mode === 'attend';
+  var NY = INIT.season === 'newyear';
+  function bodyClass(d) {
+    if (NY) return ATT ? 'att ny ny-bok' : 'ny ny-sun';
+    return ATT ? 'att att-' + ((d && d.attTheme) || INIT.attTheme || 'xmas att-gplaid') : 'theme-' + ((d && d.theme) || INIT.theme || 'plaid');
+  }
+  document.body.className = bodyClass();
+  document.querySelector('header .lights').textContent = NY ? (ATT ? '🧧 📋 ✅ 🧧' : '🎍 🌅 🧧 🎉 🐑') : (ATT ? '📋 ✏️ ⏰ ✅' : '🎄 ⭐ 🔔 🎁 ❄️');
+  function sea(h) { return NY ? String(h).replace(/🎄/g, '🎍').replace(/❄️/g, '🧧').replace(/🎅/g, '🌅') : h; }
+  var BYE = NY ? '🌅 새해 복 많이 받으세요 🧧' : '🎄 오늘도 수고하셨습니다 🎄';
   if (ATT) {
-    document.body.className = 'att att-' + (INIT.attTheme || 'xmas att-gplaid');
-    document.querySelector('header .lights').textContent = '📋 ✏️ ⏰ ✅';
     document.title = '특전대 출결 대시보드';
     document.getElementById('title').textContent = '신학 선봉 특전대 출결 대시보드';
     document.getElementById('tabs').innerHTML =
@@ -330,14 +363,14 @@
   function dow(s) { return new Date(s + 'T12:00:00Z').getUTCDay(); }
 
   function load(date) {
-    document.getElementById('view').innerHTML = '<div class="loading">❄️ 불러오는 중…</div>';
+    document.getElementById('view').innerHTML = sea('<div class="loading">❄️ 불러오는 중…</div>');
     fetch('/api/dashboard?' + (ATT ? 'mode=attend&' : '') + (date ? 'date=' + encodeURIComponent(date) : ''))
       .then(function (r) { return r.json(); })
       .then(function (d) {
         if (d.error) throw new Error(d.error);
         STATE.data = d; STATE.date = d.date;
-        if (ATT) document.body.className = 'att att-' + (d.attTheme || 'xmas att-gplaid');
-        else if (d.theme) document.body.className = 'theme-' + d.theme;
+        if (d.season) NY = d.season === 'newyear';
+        document.body.className = bodyClass(d);
         var q = '?date=' + d.date + (STATE.tab !== 'home' ? '&tab=' + STATE.tab : '');
         history.replaceState(null, '', location.pathname + q);
         render();
@@ -395,12 +428,13 @@
     document.getElementById('dateLabel').textContent = d.date + ' ' + d.label.replace(/^.*\(/, '(');
     document.getElementById('sub').textContent = '마감 ' + d.deadline + ' · 일일목표 ' + d.target + '점 · 갱신 ' + d.generatedAt;
     Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === STATE.tab); });
-    document.getElementById('view').innerHTML = STATE.tab === 'week' ? renderWeek(d) : STATE.tab === 'cum' ? renderCum(d) : renderHome(d);
+    document.getElementById('view').innerHTML = sea(STATE.tab === 'week' ? renderWeek(d) : STATE.tab === 'cum' ? renderCum(d) : renderHome(d));
+    document.getElementById('tabs').innerHTML = sea(document.getElementById('tabs').innerHTML);
     document.getElementById('rules').innerHTML = STATE.tab === 'cum' ? renderRules(d) : '';
     document.getElementById('foot').innerHTML =
       (d.formUrl ? '<a href="' + esc(d.formUrl) + '" target="_blank">✍️ 활동 보고하러 가기</a>' : '') +
       '<div style="margin-top:12px"><a href="/attend/dashboard" style="font-weight:700;color:inherit">📋 출결 대시보드 보기</a></div>' +
-      '<div class="bye">🎄 오늘도 수고하셨습니다 🎄</div>';
+      '<div class="bye">' + BYE + '</div>';
   }
 
   function renderHome(d) {
@@ -469,7 +503,7 @@
     document.getElementById('foot').innerHTML =
       '<a href="/attend">📋 출결 체크하러 가기 (조장)</a>' +
       '<div style="margin-top:12px"><a href="/dashboard" style="font-weight:700;color:inherit">📊 활동보고 대시보드 보기</a></div>' +
-      '<div class="bye">🎄 오늘도 수고하셨습니다 🎄</div>';
+      '<div class="bye">' + BYE + '</div>';
   }
 
   function renderStreaks(sk) {

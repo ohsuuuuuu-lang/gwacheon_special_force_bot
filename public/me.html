@@ -131,6 +131,7 @@
       '<div class="k red"><div class="n">' + a.counts['결석'] + '</div><div class="l">결석</div></div>' +
       '</div>' + (a.rate != null ? '<div class="msg ok" style="margin-top:12px">출석률 ' + a.rate + '%</div>' : '') + '</div>';
 
+    if (d.season === 'newyear') { out = out.replace(/🎄/g, '🎍'); document.querySelector('header .t').textContent = '🎍 신학 선봉 특전대'; }
     $('view').innerHTML = out;
   }
 })();

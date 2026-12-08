@@ -567,6 +567,17 @@ function msgAttendLink_(ctx, date) {
   ].join('\n');
 }
 
+/** 09:50 출결 독촉: 아직 다 체크하지 않은 조만 (모두 끝났으면 보내지 않음) */
+function msgAttendNudge_(ctx, date) {
+  const a = computeAttend_(ctx, date);
+  const left = a.groups.filter(g => g.checked < g.total);
+  if (!left.length) return '';
+  const lines = ['⏰ <b>출결 체크 마감 ' + ctx.attendDeadline + ' 전이에요</b>', '', '아직 체크가 끝나지 않은 조'];
+  left.forEach(g => lines.push('• <b>' + esc_(g.name) + ' 조장님</b> (' + (g.total - g.checked) + '명 남음)'));
+  if (ctx.settings.ATTEND_URL) lines.push('', '👉 ' + ctx.settings.ATTEND_URL);
+  return lines.join('\n');
+}
+
 function msgAttendClose_(ctx, date) {
   const a = computeAttend_(ctx, date);
   const c = a.counts;
@@ -800,7 +811,7 @@ function msgCelebrate_(ctx, r) {
 module.exports = {
   TZ, WEEKDAYS, fmtKST,
   buildCtx_, computeDashboard_, computeHome_, computeWeek_, computeMonth_,
-  msgMorning_, msgRemind_, msgDeadline_, msgWeekly_, msgCelebrate_, msgMonthly_, computeMe_, msgAttendLink_, msgAttendClose_, computeAttend_, computeAttendDashboard_, lastAttendDay_, isAttendDay_, ATTEND_STATUS, weeklyTarget_,
+  msgMorning_, msgRemind_, msgDeadline_, msgWeekly_, msgCelebrate_, msgMonthly_, computeMe_, msgAttendLink_, msgAttendNudge_, msgAttendClose_, computeAttend_, computeAttendDashboard_, lastAttendDay_, isAttendDay_, ATTEND_STATUS, weeklyTarget_,
   isWorkday_, dow_, addDays_, labelDate_, normDate_, normHM_, minutes_, splitList_,
   todayStr_, nowHM_,
 };

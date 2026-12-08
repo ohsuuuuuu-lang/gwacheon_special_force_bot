@@ -36,6 +36,12 @@ const PUBLIC_URL = (process.env.PUBLIC_URL ||
 const ADMIN_KEY = process.env.ADMIN_KEY || '';
 const THEMES = { '1': 'cream', '2': 'night', '3': 'plaid' };
 // 출결 대시보드 분위기 (설정 탭 ATTEND_THEME, 비우면 1)
+/** 계절 테마: 설정 탭 SEASON (xmas | newyear | auto, 기본 auto → 1월은 새해, 그 외는 크리스마스) */
+function seasonOf(settings) {
+  const v = String((settings && settings.SEASON) || 'auto').trim().toLowerCase();
+  if (v === 'xmas' || v === 'newyear') return v;
+  return L.fmtKST(new Date(), 'date').slice(5, 7) === '01' ? 'newyear' : 'xmas';
+}
 const ATT_THEMES = { '1': 'xmas att-gplaid', '2': 'xmas att-evergreen', '3': 'ice', '4': 'forest', '5': 'clean' };
 
 /* ---------- 공통 ---------- */
@@ -115,6 +121,7 @@ function sendDashboard(mode) {
       date: isDate(req.query.date) ? req.query.date : '',
       tab: tabs.indexOf(req.query.tab) >= 0 ? req.query.tab : 'home',
       theme,
+      season: seasonOf(settingsCache),
       attTheme: ATT_THEMES[String(settingsCache.ATTEND_THEME || '1').trim()] || 'xmas att-gplaid',
     };
     res.type('html').send(DASH_HTML
@@ -275,7 +282,7 @@ app.get('/api/me', async (req, res) => {
     const date = isDate(req.query.date) ? req.query.date : ctx.now.date;
     const out = L.computeMe_(ctx, String(req.query.name || '').trim(), date);
     if (!out) return res.status(404).json({ ok: false, error: '명단에 없는 이름입니다.' });
-    res.json(Object.assign({ ok: true, formUrl: '/', generatedAt: ctx.now.date + ' ' + ctx.now.hm }, out));
+    res.json(Object.assign({ ok: true, formUrl: '/', season: seasonOf(ctx.settings), generatedAt: ctx.now.date + ' ' + ctx.now.hm }, out));
   } catch (err) {
     console.error('me 오류:', err);
     res.status(500).json({ ok: false, error: '불러오지 못했습니다.' });
@@ -291,6 +298,7 @@ app.get('/api/dashboard', async (req, res) => {
       : L.computeDashboard_(ctx, date);
     out.formUrl = PUBLIC_URL ? PUBLIC_URL + '/' : '/';
     out.theme = THEMES[String(data.settings.THEME || '3').trim()] || 'plaid';
+    out.season = seasonOf(data.settings);
     out.attTheme = ATT_THEMES[String(data.settings.ATTEND_THEME || '1').trim()] || 'xmas att-gplaid';
     res.json(out);
   } catch (err) {
@@ -313,6 +321,7 @@ app.get('/admin/preview', requireAdmin, async (req, res) => {
     '[마감]\n' + L.msgDeadline_(ctx, d),
     '[주간보고]\n' + L.msgWeekly_(ctx, L.weeklyTarget_(d)),
     '[출결 링크]\n' + L.msgAttendLink_(ctx, d),
+    '[출결 독촉 09:50]\n' + (L.msgAttendNudge_(ctx, d) || '(모든 조 체크 완료 → 발송 안 함)'),
     '[출결 결과]\n' + L.msgAttendClose_(ctx, d),
     '[월간 결산]\n' + L.msgMonthly_(ctx, d.slice(0, 7)),
   ];
@@ -401,6 +410,7 @@ async function tick() {
     }
     if (L.isAttendDay_(ctx, today)) {
       jobs.push(['attend_link', s.ATTEND_LINK_TIME || '09:20', () => L.msgAttendLink_(ctx, today)]);
+      jobs.push(['attend_nudge', s.ATTEND_NUDGE_TIME || '09:50', () => L.msgAttendNudge_(ctx, today)]);
       jobs.push(['attend_close', ctx.attendDeadline, () => L.msgAttendClose_(ctx, today)]);
     }
     if (today.slice(8) === '01') {
