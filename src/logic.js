@@ -635,13 +635,16 @@ function computeAttendDashboard_(ctx, date) {
 /** 같은 활동자가 같은 섭외자를 같은 단계로 이미 보고했는지. 있으면 그 보고, 없으면 null
  *  만남·복음방처럼 여러 번 가능한 단계는 설정 DUP_OK_STAGES (기본 '만남,복음방') — 그 외 단계는 모두 중복을 막습니다.
  *  연락처가 둘 다 적혀 있고 다르면 다른 사람으로 봅니다. */
-function findDuplicate_(ctx, name, stage, prospect, contact) {
+function findDuplicate_(ctx, name, stage, prospect, contact, date) {
+  // 만남·복음방 등은 다른 날이면 여러 번 가능, 같은 날 같은 사람은 중복으로 막음
   const okStages = splitList_(ctx.settings.DUP_OK_STAGES || '만남,복음방');
-  if (okStages.indexOf(stage) >= 0) return null;
+  const sameDayOnly = okStages.indexOf(stage) >= 0;
+  if (sameDayOnly && !date) return null;
   const norm = v => String(v || '').replace(/\s+/g, '');
   const p = norm(prospect);
   if (!p) return null;
   return ctx.reports.filter(r => r.name === name && r.stage === stage && norm(r.prospect) === p &&
+    (!sameDayOnly || r.date === date) &&
     !(contact && r.contact && String(r.contact) !== String(contact)))[0] || null;
 }
 

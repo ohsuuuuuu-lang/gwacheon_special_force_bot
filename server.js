@@ -193,8 +193,8 @@ app.post('/api/report', async (req, res) => {
       const types = L.splitList_(ctx.settings.TYPE_OPTIONS);
       if (types.length && types.indexOf(type) < 0) throw new Error('섭외유형을 선택하세요.');
       if (['예', '아니오'].indexOf(next) < 0) throw new Error('다음 만남 여부를 선택하세요.');
-      const dup = L.findDuplicate_(ctx, name, stage, prospect, contact);
-      if (dup) throw new Error('⚠️ 중복 보고예요: ' + prospect + ' 님은 ' + L.labelDate_(dup.date) + '에 이미 ' + stage + '로 보고했어요.');
+      const dup = L.findDuplicate_(ctx, name, stage, prospect, contact, ctx.now.date);
+      if (dup) throw new Error('⚠️ 중복 보고예요: ' + prospect + ' 님은 ' + (dup.date === ctx.now.date ? '오늘 ' + (dup.at || '').slice(11, 16) : L.labelDate_(dup.date)) + '에 이미 ' + stage + '로 보고했어요.');
     }
 
     const now = new Date();
@@ -477,6 +477,11 @@ app.listen(PORT, () => {
       for (const tab of [sheets.SHEET.REPORTS, sheets.SHEET.ATTEND, sheets.SHEET.SENT]) {
         const n = await sheets.repairShiftedRows(tab);
         if (n) console.log('🛠️ ' + tab + ' 탭: 열이 밀린 줄 ' + n + '개를 A열부터 바로잡음');
+      }
+      // 일회성 정리 (2026-12-08): 이순영 중복 3건
+      for (const id of ['fa0fb3cf8461', 'afc0cec0b8ef', '58e230c80c04']) {
+        const done = await sheets.cancelReport(id, L.fmtKST(new Date(), 'full') + ' 중복정리');
+        console.log('🧹 취소', id, done ? JSON.stringify(done) : '대상 없음/이미 취소');
       }
     } catch (e) { console.log('🛠️ 시작 점검 실패', e.message); }
   }, 3000);
