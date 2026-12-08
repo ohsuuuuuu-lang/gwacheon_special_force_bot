@@ -37,6 +37,9 @@
   .done .score b { color:var(--g2); font-size:20px; }
   .btn2 { width:100%; padding:14px; border-radius:12px; border:1px solid var(--g); background:#fff; color:var(--g2); font-weight:800; font-size:16px; cursor:pointer; }
   .loading { text-align:center; color:var(--mu); padding:60px 0; }
+  .btn3 { display:block; text-align:center; text-decoration:none; width:100%; margin-top:10px; padding:14px; border-radius:12px; background:#edf8f0; color:var(--g2); font-weight:800; font-size:16px; }
+  .btn4 { width:100%; margin-top:18px; padding:10px; border:0; background:none; color:var(--mu); font-size:14px; text-decoration:underline; cursor:pointer; font-family:inherit; }
+  .btn4:disabled { opacity:.5; cursor:wait; }
   .hidden { display:none; }
 </style>
 </head>
@@ -83,6 +86,14 @@
     <h2>제출 완료!</h2>
     <div class="score" id="doneMsg"></div>
     <button class="btn2" onclick="again()">+ 추가 보고하기</button>
+    <a class="btn3" id="meLink" href="/me">📊 내 현황 보기</a>
+    <button class="btn4" id="cancelBtn" type="button">↩️ 방금 보고 취소</button>
+  </div>
+  <div id="canceled" class="done hidden">
+    <div class="big">↩️</div>
+    <h2>보고를 취소했어요</h2>
+    <div class="score" id="cancelMsg"></div>
+    <button class="btn2" onclick="again()">다시 보고하기</button>
   </div>
 </div>
 
@@ -155,6 +166,9 @@
       .then(function (r) { return r.json(); })
       .then(function (res) {
         if (!res.ok) throw new Error(res.error || '제출 실패');
+        LAST = { id: res.id, name: data.name, stage: data.stage };
+        $('cancelBtn').classList.toggle('hidden', !res.id);
+        $('meLink').href = '/me?name=' + encodeURIComponent(data.name);
         var reached = res.todayScore >= res.target;
         $('doneMsg').innerHTML =
           esc(data.name) + '님 오늘 합계 <b>' + res.todayScore + '점</b> (' + res.todayCount + '건)<br>' +
@@ -168,7 +182,26 @@
       .then(function () { $('submitBtn').disabled = false; $('submitBtn').textContent = '보고 제출하기'; });
   });
 
+  var LAST = null;
+  $('cancelBtn').addEventListener('click', function () {
+    if (!LAST || !LAST.id) return;
+    if (!confirm('방금 낸 보고(' + LAST.stage + ')를 취소할까요?')) return;
+    var b = this; b.disabled = true; b.textContent = '취소 중…';
+    fetch('/api/report/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: LAST.id }) })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        if (!res.ok) throw new Error(res.error || '취소 실패');
+        $('cancelMsg').innerHTML = esc(res.name) + '님 오늘 합계 <b>' + res.todayScore + '점</b> (' + res.todayCount + '건)';
+        LAST = null;
+        $('done').classList.add('hidden');
+        $('canceled').classList.remove('hidden');
+      })
+      .catch(function (e) { alert(e.message); })
+      .then(function () { b.disabled = false; b.textContent = '↩️ 방금 보고 취소'; });
+  });
+
   function again() {
+    $('canceled').classList.add('hidden');
     ['prospect', 'contact', 'type', 'stage', 'content'].forEach(function (id) { $(id).value = ''; });
     Array.prototype.forEach.call(document.querySelectorAll('input[name=next]'), function (r) { r.checked = false; });
     $('done').classList.add('hidden');

@@ -19,7 +19,7 @@ const SHEET = {
   ATTEND: '출결',
 };
 const ATTEND_HEADERS = ['날짜', '이름', '조', '상태', '사유', '기록시각'];
-const REPORT_COLS = 12; // 제출시각 ~ 지각 (A:L)
+const REPORT_COLS = 14; // 제출시각 ~ 지각 (A:L) + ID (M) + 취소시각 (N)
 
 const SHEET_ID = process.env.GOOGLE_SHEET_ID;
 
@@ -57,10 +57,14 @@ async function ensureSheets(sheets) {
     { title: SHEET.SENT, hidden: true, header: ['발송키', '발송시각'] },
     { title: SHEET.ATTEND, hidden: false, header: ATTEND_HEADERS },
   ].filter(x => titles.indexOf(x.title) < 0);
-  if (!need.length) return;
-  await sheets.spreadsheets.batchUpdate({
+  if (need.length) await sheets.spreadsheets.batchUpdate({
     spreadsheetId: SHEET_ID,
     requestBody: { requests: need.map(x => ({ addSheet: { properties: { title: x.title, hidden: x.hidden } } })) },
+  });
+  // 보고 탭 M·N 머리글 (보고 ID, 취소시각)
+  await sheets.spreadsheets.values.update({
+    spreadsheetId: SHEET_ID, range: q(SHEET.REPORTS) + '!M1:N1', valueInputOption: 'RAW',
+    requestBody: { values: [['ID', '취소']] },
   });
   for (const x of need) {
     await sheets.spreadsheets.values.update({
@@ -85,7 +89,7 @@ async function loadAll({ fresh = false } = {}) {
       q(SHEET.MEMBERS) + '!A:C',
       q(SHEET.STAGES) + '!A:C',
       q(SHEET.HOLIDAYS) + '!A:A',
-      q(SHEET.REPORTS) + '!A:L',
+      q(SHEET.REPORTS) + '!A:N',
       q(SHEET.SENT) + '!A:A',
       q(SHEET.ATTEND) + '!A:F',
     ],
@@ -108,7 +112,9 @@ async function loadAll({ fresh = false } = {}) {
 
   const holidays = holV.map(r => normDate_(r[0])).filter(Boolean);
 
-  const reports = repV.filter(r => str(r[2])).map(r => ({
+  const reports = repV.filter(r => str(r[2]) && !str(r[13])).map(r => ({
+    id: str(r[12]),
+    at: str(r[0]),
     date: normDate_(r[1]) || normDate_(r[0]),
     name: str(r[2]),
     group: str(r[3]),
@@ -141,7 +147,7 @@ async function appendReport(row) {
   const sheets = await client();
   await sheets.spreadsheets.values.append({
     spreadsheetId: SHEET_ID,
-    range: q(SHEET.REPORTS) + '!A:L',
+    range: q(SHEET.REPORTS) + '!A:N',
     valueInputOption: 'RAW',
     insertDataOption: 'INSERT_ROWS',
     requestBody: { values: [row.slice(0, REPORT_COLS)] },
@@ -174,4 +180,23 @@ async function appendAttendance(rows) {
   invalidate();
 }
 
-module.exports = { loadAll, appendReport, appendAttendance, markSent, invalidate };
+/** 보고 취소: ID 로 줄을 찾아 N칸(취소)에 시각 기록. 돌려주는 값: { date, name, stage } 또는 null */
+async function cancelReport(id, at) {
+  const sheets = await client();
+  const res = await sheets.spreadsheets.values.get({ spreadsheetId: SHEET_ID, range: q(SHEET.REPORTS) + '!A:N' });
+  const rows = res.data.values || [];
+  for (let i = rows.length - 1; i >= 1; i--) {
+    const r = rows[i];
+    if (str(r[12]) !== id) continue;
+    if (str(r[13])) return null;
+    await sheets.spreadsheets.values.update({
+      spreadsheetId: SHEET_ID, range: q(SHEET.REPORTS) + '!N' + (i + 1), valueInputOption: 'RAW',
+      requestBody: { values: [[at]] },
+    });
+    invalidate();
+    return { date: normDate_(r[1]) || normDate_(r[0]), name: str(r[2]), stage: str(r[7]) };
+  }
+  return null;
+}
+
+module.exports = { loadAll, appendReport, appendAttendance, cancelReport, markSent, invalidate };

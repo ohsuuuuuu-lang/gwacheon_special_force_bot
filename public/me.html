@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>내 현황 · 특전대</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+  :root { --g:#1e9e48; --g2:#14532d; --gl:#edf8f0; --red:#c62828; --redl:#fdecec; --or:#b26a00; --orl:#fff4e0; --gold:#f2b705; --line:#e6e9e7; --tx:#1f2937; --mu:#6b7280; }
+  * { box-sizing:border-box; }
+  body { margin:0; color:var(--tx); font-family:'Pretendard Variable','Pretendard','Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif;
+    background:#14532d; background-image:radial-gradient(rgba(255,255,255,.08) 1.5px, transparent 2px); background-size:22px 22px; }
+  .box { max-width:520px; margin:0 auto; padding:18px 14px 40px; }
+  header { text-align:center; color:#fff; padding:10px 0 14px; }
+  header .t { font-size:15px; opacity:.85; }
+  header h1 { margin:4px 0 0; font-size:26px; }
+  .pick { display:flex; gap:8px; margin-bottom:14px; }
+  .pick select { flex:1; padding:13px; border-radius:12px; border:0; font-size:17px; font-weight:700; font-family:inherit; background:#fff; color:var(--tx); }
+  .card { background:#fff; border-radius:16px; padding:16px; margin-bottom:12px; box-shadow:0 4px 14px rgba(0,0,0,.15); }
+  .card h2 { margin:0 0 12px; font-size:17px; display:flex; justify-content:space-between; align-items:center; }
+  .card h2 small { font-size:13px; color:var(--mu); font-weight:600; }
+  .big { display:flex; align-items:baseline; justify-content:center; gap:6px; margin:4px 0 10px; }
+  .big b { font-size:56px; line-height:1; color:var(--g2); }
+  .big span { font-size:22px; color:var(--mu); font-weight:700; }
+  .bar { height:14px; border-radius:99px; background:#eef1ef; overflow:hidden; }
+  .bar i { display:block; height:100%; border-radius:99px; background:linear-gradient(90deg,#22c55e,#14532d); }
+  .msg { text-align:center; font-weight:800; margin:10px 0 2px; font-size:16px; }
+  .msg.ok { color:var(--g); } .msg.no { color:var(--red); }
+  .pills { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; margin-top:12px; }
+  .pill { background:var(--gl); color:var(--g2); border-radius:99px; padding:5px 11px; font-weight:700; font-size:14px; }
+  .pill.zero { background:#f3f4f6; color:#9ca3af; }
+  .list { margin-top:12px; border-top:1px dashed var(--line); padding-top:8px; }
+  .list div { display:flex; justify-content:space-between; padding:6px 2px; font-size:15px; }
+  .list span { color:var(--mu); }
+  .warn { background:#fff7e6; border:2px solid #f2b705; border-radius:14px; padding:12px 14px; margin-bottom:12px; font-weight:700; line-height:1.6; font-size:15px; }
+  .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .k { background:#f6f7f6; border-radius:12px; padding:12px 4px; text-align:center; }
+  .k .n { font-size:26px; font-weight:800; color:var(--g2); }
+  .k .l { font-size:13px; color:var(--mu); font-weight:600; margin-top:2px; }
+  .k.red .n { color:var(--red); } .k.or .n { color:var(--or); }
+  .days { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; margin-top:12px; }
+  .d { border-radius:10px; padding:8px 2px; text-align:center; font-size:13px; font-weight:700; background:#f3f4f6; color:#9ca3af; }
+  .d b { display:block; font-size:17px; margin-top:2px; }
+  .d.ok { background:var(--gl); color:var(--g2); } .d.under { background:var(--orl); color:var(--or); } .d.miss { background:var(--redl); color:var(--red); }
+  .d.today { outline:2px solid var(--g2); }
+  .rank { text-align:center; font-size:15px; color:var(--mu); margin-top:-4px; }
+  .rank b { color:var(--red); font-size:20px; }
+  .btns { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:6px; }
+  .btns a { text-align:center; padding:14px 6px; border-radius:12px; font-weight:800; text-decoration:none; font-size:15px; }
+  .btns a.p { background:#c62828; color:#fff; } .btns a.s { background:#fff; color:var(--g2); }
+  .loading, .empty { text-align:center; color:var(--mu); padding:30px 0; }
+  .off { background:rgba(255,255,255,.12); color:#fff; border-radius:12px; padding:10px; text-align:center; font-size:14px; margin-bottom:12px; }
+</style>
+</head>
+<body>
+<div class="box">
+  <header><div class="t">🎄 신학 선봉 특전대</div><h1>내 현황</h1></header>
+  <div class="pick"><select id="name"><option value="">이름을 고르세요</option></select></div>
+  <div id="view"><div class="card loading">이름을 고르면 내 점수가 보여요</div></div>
+  <div class="btns"><a class="p" href="/">✍️ 보고하러 가기</a><a class="s" href="/dashboard">📊 전체 대시보드</a></div>
+</div>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  var q = new URLSearchParams(location.search);
+
+  fetch('/api/config').then(function (r) { return r.json(); }).then(function (cfg) {
+    var groups = {};
+    cfg.members.forEach(function (m) { (groups[m.group] = groups[m.group] || []).push(m.name); });
+    Object.keys(groups).forEach(function (g) {
+      var og = document.createElement('optgroup'); og.label = g;
+      groups[g].forEach(function (n) { var o = document.createElement('option'); o.value = n; o.textContent = n; og.appendChild(o); });
+      $('name').appendChild(og);
+    });
+    var want = q.get('name') || localStorage.getItem('reporterName') || '';
+    if (want && cfg.members.some(function (m) { return m.name === want; })) { $('name').value = want; load(want); }
+  });
+
+  $('name').addEventListener('change', function () {
+    if (!this.value) return;
+    try { localStorage.setItem('reporterName', this.value); } catch (e) {}
+    history.replaceState(null, '', '/me?name=' + encodeURIComponent(this.value));
+    load(this.value);
+  });
+
+  function pills(stages, counts) {
+    return '<div class="pills">' + stages.map(function (s) { var n = (counts && counts[s]) || 0; return '<span class="pill' + (n ? '' : ' zero') + '">' + esc(s) + ' ' + n + '</span>'; }).join('') + '</div>';
+  }
+
+  function load(name) {
+    $('view').innerHTML = '<div class="card loading">불러오는 중…</div>';
+    fetch('/api/me?name=' + encodeURIComponent(name) + (q.get('date') ? '&date=' + q.get('date') : ''))
+      .then(function (r) { return r.json(); })
+      .then(function (d) { if (!d.ok) throw new Error(d.error); render(d); })
+      .catch(function (e) { $('view').innerHTML = '<div class="card empty">' + esc(e.message) + '</div>'; });
+  }
+
+  function render(d) {
+    var t = d.today, w = d.week, m = d.month, a = d.attend, out = '';
+    if (!d.workday) out += '<div class="off">오늘(' + esc(d.label) + ')은 집계일이 아니에요</div>';
+    if (d.warnings.length) out += '<div class="warn">' + d.warnings.map(esc).join('<br>') + '</div>';
+
+    var pct = Math.min(100, Math.round(t.score / d.target * 100));
+    out += '<div class="card"><h2>🎁 오늘 <small>' + esc(d.label) + ' · 마감 ' + esc(d.deadline) + '</small></h2>' +
+      '<div class="big"><b>' + t.score + '</b><span>/ ' + d.target + '점</span></div>' +
+      '<div class="bar"><i style="width:' + pct + '%"></i></div>' +
+      '<div class="msg ' + (t.score >= d.target ? 'ok">🎉 오늘 목표 달성!' : 'no">' + (t.score ? '목표까지 ' + (d.target - t.score) + '점 남았어요' : '아직 보고가 없어요')) + '</div>' +
+      pills(d.dailyStages, t.counts) +
+      (t.reports.length ? '<div class="list">' + t.reports.map(function (r) {
+        return '<div><span>' + esc(r.time) + '</span><b>' + esc(r.stage) + '</b><span>' + esc(r.type) + '</span><b>' + (r.score ? '+' + r.score + '점' : '월목표') + '</b></div>';
+      }).join('') + '</div>' : '') + '</div>';
+
+    out += '<div class="card"><h2>🎄 이번 주 <small>' + esc(w.from) + ' ~ ' + esc(w.to) + '</small></h2>' +
+      '<div class="big"><b>' + w.score + '</b><span>점</span></div>' +
+      (w.rank ? '<div class="rank">' + w.people + '명 중 <b>' + w.rank + '위</b></div>' : '') +
+      '<div class="days">' + w.days.map(function (x) {
+        var v = x.state === 'off' ? '쉼' : x.state === 'wait' ? '-' : x.state === 'miss' ? '✖' : x.score;
+        return '<div class="d ' + x.state + (x.date === d.date ? ' today' : '') + '">' + esc(x.label.replace(/^.*\(|\)/g, '')) + '<b>' + v + '</b></div>';
+      }).join('') + '</div>' + pills(d.dailyStages, w.counts) + '</div>';
+
+    out += '<div class="card"><h2>⭐ ' + m.month + '월</h2><div class="grid">' +
+      '<div class="k"><div class="n">' + m.score + '</div><div class="l">점수</div></div>' +
+      '<div class="k"><div class="n">' + m.submitDays + '<small style="font-size:15px;color:#9ca3af">/' + m.workdays + '</small></div><div class="l">보고한 날</div></div>' +
+      '<div class="k"><div class="n">' + m.achieveDays + '</div><div class="l">달성한 날</div></div>' +
+      '</div>' + (d.monthlyStages.length ? '<div style="margin-top:12px;font-size:14px;color:#6b7280;font-weight:700;text-align:center">🎯 월목표</div>' + pills(d.monthlyStages, m.counts) : '') + '</div>';
+
+    out += '<div class="card"><h2>📋 ' + m.month + '월 출결 <small>' + (a.isDay ? '오늘 ' + (a.today || '미체크') : '월·수·금') + '</small></h2><div class="grid">' +
+      '<div class="k"><div class="n">' + a.counts['출석'] + '</div><div class="l">출석</div></div>' +
+      '<div class="k or"><div class="n">' + a.counts['지각'] + '</div><div class="l">지각</div></div>' +
+      '<div class="k red"><div class="n">' + a.counts['결석'] + '</div><div class="l">결석</div></div>' +
+      '</div>' + (a.rate != null ? '<div class="msg ok" style="margin-top:12px">출석률 ' + a.rate + '%</div>' : '') + '</div>';
+
+    $('view').innerHTML = out;
+  }
+})();
+</script>
+</body>
+</html>

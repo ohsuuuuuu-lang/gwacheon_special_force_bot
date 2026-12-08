@@ -7,6 +7,10 @@
  *  GET  /api/config       폼 설정 (명단, 단계, 유형 …)
  *  POST /api/report       보고 제출 → 구글 시트 '보고' 탭
  *  GET  /api/dashboard    대시보드 데이터
+ *  GET  /me               내 현황 (개인 페이지)
+ *  GET  /api/me           내 현황 데이터 (?name=)
+ *  POST /api/report/cancel 방금 낸 보고 취소 (당일, 보고 ID 필요)
+ *  GET  /admin/chat-ids   (ADMIN_KEY 필요) 봇에게 말 건 채팅 ID 확인 (관리자 알림 설정용)
  *  GET  /attend           출결 체크 (조장용, 월·수·금)
  *  GET  /attend/dashboard 출결 대시보드 (?date=&tab=home|month|cum)
  *  GET  /api/attend       오늘 출결 현황
@@ -19,6 +23,7 @@
  */
 require('dotenv').config();
 const fs = require('fs');
+const crypto = require('crypto');
 const path = require('path');
 const express = require('express');
 const cron = require('node-cron');
@@ -47,19 +52,39 @@ function effectiveSettings(s) {
 }
 
 async function getCtx(opts) {
-  const data = await sheets.loadAll(opts);
+  let data;
+  try { data = await sheets.loadAll(opts); }
+  catch (err) { alertAdmin('시트 읽기 실패', err.message); throw err; }
+  lastSettings = effectiveSettings(data.settings);
   const ctx = L.buildCtx_(Object.assign({}, data, { settings: effectiveSettings(data.settings) }));
   return { ctx, data };
 }
 
-async function tg(settings, text) {
-  if (!settings.BOT_TOKEN || !settings.CHAT_ID) throw new Error('BOT_TOKEN / CHAT_ID 가 설정되지 않았습니다.');
+async function tg(settings, text, chatId) {
+  const chat = chatId || settings.CHAT_ID;
+  if (!settings.BOT_TOKEN || !chat) throw new Error('BOT_TOKEN / CHAT_ID 가 설정되지 않았습니다.');
   const res = await fetch('https://api.telegram.org/bot' + settings.BOT_TOKEN + '/sendMessage', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ chat_id: settings.CHAT_ID, text, parse_mode: 'HTML', disable_web_page_preview: true }),
+    body: JSON.stringify({ chat_id: chat, text, parse_mode: 'HTML', disable_web_page_preview: true }),
   });
   if (!res.ok) throw new Error('텔레그램 발송 실패: ' + res.status + ' ' + (await res.text()));
+}
+
+/* ---------- 관리자 오류 알림 (ADMIN_CHAT_ID: 환경변수 또는 설정 탭) ---------- */
+const alerted = new Map(); // 같은 종류 알림은 1시간에 한 번
+let lastSettings = {};
+async function alertAdmin(kind, detail) {
+  console.error('⚠️ [' + kind + '] ' + detail);
+  const s = Object.assign({}, lastSettings, { BOT_TOKEN: process.env.BOT_TOKEN || lastSettings.BOT_TOKEN });
+  const chat = process.env.ADMIN_CHAT_ID || s.ADMIN_CHAT_ID;
+  if (!chat || !s.BOT_TOKEN) return;
+  const now = Date.now();
+  if (alerted.has(kind) && now - alerted.get(kind) < 60 * 60 * 1000) return;
+  alerted.set(kind, now);
+  const text = '⚠️ <b>특전대 보고봇 오류</b>\n\n종류: ' + kind + '\n내용: ' + String(detail).replace(/[<>&]/g, '').slice(0, 500) +
+    '\n시각: ' + L.fmtKST(new Date(), 'full') + '\n\n(같은 오류는 1시간에 한 번만 알려요)';
+  try { await tg(s, text, chat); } catch (e) { console.error('관리자 알림 실패:', e.message); }
 }
 
 const celebrated = new Set(); // 같은 보고 중복 제출 시 축하 중복 방지
@@ -73,6 +98,7 @@ app.use(express.json({ limit: '50kb' }));
 app.use(express.text({ type: 'text/plain', limit: '50kb' })); // 예전 폼(text/plain) 호환
 
 const FORM_HTML = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
+const ME_HTML = fs.readFileSync(path.join(__dirname, 'public', 'me.html'), 'utf8');
 const ATTEND_HTML = fs.readFileSync(path.join(__dirname, 'public', 'attend.html'), 'utf8');
 const DASH_HTML = fs.readFileSync(path.join(__dirname, 'public', 'dashboard.html'), 'utf8');
 
@@ -150,7 +176,10 @@ app.post('/api/report', async (req, res) => {
     const workday = L.isWorkday_(date, ctx.holidays);
     const late = workday && hm >= ctx.deadline;
 
-    await sheets.appendReport([L.fmtKST(now, 'full'), date, name, member.group, prospect, contact, type, stage, next, content, st.score, late ? 'Y' : '']);
+    const id = crypto.randomBytes(6).toString('hex');
+    try {
+      await sheets.appendReport([L.fmtKST(now, 'full'), date, name, member.group, prospect, contact, type, stage, next, content, st.score, late ? 'Y' : '', id]);
+    } catch (err) { alertAdmin('보고 저장 실패', err.message); throw new Error('저장하지 못했습니다. 잠시 후 다시 시도해 주세요.'); }
 
     const after = (await getCtx({ fresh: true })).ctx;
 
@@ -161,11 +190,11 @@ app.post('/api/report', async (req, res) => {
         celebrated.add(key);
         tg(after.settings, L.msgCelebrate_(after, { name, group: member.group, stage, date }))
           .then(() => console.log('🎉 축하 메시지 발송:', name, stage))
-          .catch(e => { celebrated.delete(key); console.error('축하 메시지 실패:', e.message); });
+          .catch(e => { celebrated.delete(key); alertAdmin('축하 메시지 발송 실패', e.message); });
       }
     }
     const mine = after.day(date).get(name) || { score: st.score, count: 1 };
-    res.json({ ok: true, score: st.score, todayScore: mine.score, todayCount: mine.count, target: after.target, late, workday });
+    res.json({ ok: true, id, date, score: st.score, todayScore: mine.score, todayCount: mine.count, target: after.target, late, workday });
   } catch (err) {
     console.warn('보고 제출 실패:', err.message);
     res.status(400).json({ ok: false, error: err.message || '제출 실패' });
@@ -217,6 +246,42 @@ app.post('/api/attend', async (req, res) => {
   }
 });
 
+app.post('/api/report/cancel', async (req, res) => {
+  try {
+    let b = req.body;
+    if (typeof b === 'string') b = JSON.parse(b || '{}');
+    const id = String(b.id || '').trim();
+    if (!/^[0-9a-f]{12}$/.test(id)) throw new Error('취소할 보고를 찾을 수 없습니다.');
+    const today = L.fmtKST(new Date(), 'date');
+    const { data } = await getCtx({ fresh: true });
+    const r = data.reports.filter(x => x.id === id)[0];
+    if (!r) throw new Error('이미 취소됐거나 찾을 수 없는 보고입니다.');
+    if (r.date !== today) throw new Error('오늘 낸 보고만 취소할 수 있어요. 지난 보고는 관리자에게 말해 주세요.');
+    const done = await sheets.cancelReport(id, L.fmtKST(new Date(), 'full'));
+    if (!done) throw new Error('이미 취소된 보고입니다.');
+    const { ctx } = await getCtx({ fresh: true });
+    const mine = ctx.day(today).get(r.name) || { score: 0, count: 0 };
+    res.json({ ok: true, name: r.name, stage: r.stage, todayScore: mine.score, todayCount: mine.count, target: ctx.target });
+  } catch (err) {
+    console.warn('보고 취소 실패:', err.message);
+    res.status(400).json({ ok: false, error: err.message || '취소 실패' });
+  }
+});
+
+app.get('/me', (req, res) => res.type('html').send(ME_HTML));
+app.get('/api/me', async (req, res) => {
+  try {
+    const { ctx } = await getCtx();
+    const date = isDate(req.query.date) ? req.query.date : ctx.now.date;
+    const out = L.computeMe_(ctx, String(req.query.name || '').trim(), date);
+    if (!out) return res.status(404).json({ ok: false, error: '명단에 없는 이름입니다.' });
+    res.json(Object.assign({ ok: true, formUrl: '/', generatedAt: ctx.now.date + ' ' + ctx.now.hm }, out));
+  } catch (err) {
+    console.error('me 오류:', err);
+    res.status(500).json({ ok: false, error: '불러오지 못했습니다.' });
+  }
+});
+
 app.get('/api/dashboard', async (req, res) => {
   try {
     const { ctx, data } = await getCtx();
@@ -249,6 +314,7 @@ app.get('/admin/preview', requireAdmin, async (req, res) => {
     '[주간보고]\n' + L.msgWeekly_(ctx, L.weeklyTarget_(d)),
     '[출결 링크]\n' + L.msgAttendLink_(ctx, d),
     '[출결 결과]\n' + L.msgAttendClose_(ctx, d),
+    '[월간 결산]\n' + L.msgMonthly_(ctx, d.slice(0, 7)),
   ];
   res.type('text/plain').send(parts.join('\n\n────────────\n\n').replace(/<\/?b>/g, ''));
 });
@@ -293,6 +359,24 @@ app.get('/admin/celebrate', requireAdmin, async (req, res) => {
   } catch (err) { res.status(500).send(err.message); }
 });
 
+app.get('/admin/chat-ids', requireAdmin, async (req, res) => {
+  try {
+    const token = process.env.BOT_TOKEN || lastSettings.BOT_TOKEN;
+    const r = await (await fetch('https://api.telegram.org/bot' + token + '/getUpdates')).json();
+    const chats = new Map();
+    (r.result || []).forEach(u => { const m = u.message || u.my_chat_member || u.channel_post; if (m && m.chat) chats.set(m.chat.id, m.chat); });
+    const lines = Array.from(chats.values()).map(c => c.id + '  ' + (c.type === 'private' ? '[개인] ' + [c.first_name, c.last_name].filter(Boolean).join(' ') + (c.username ? ' @' + c.username : '') : '[' + c.type + '] ' + (c.title || '')));
+    res.type('text/plain; charset=utf-8').send(lines.length ? lines.join('\n') + '\n\n개인 채팅의 숫자를 ADMIN_CHAT_ID 로 넣으세요.' :
+      '최근 메시지가 없습니다. 텔레그램에서 봇과 1:1 대화를 열고 아무 말이나 보낸 뒤 새로고침 하세요.');
+  } catch (err) { res.status(500).send(err.message); }
+});
+
+app.get('/admin/test-alert', requireAdmin, async (req, res) => {
+  alerted.delete('테스트');
+  await alertAdmin('테스트', '관리자 알림이 잘 오는지 확인하는 메시지입니다.');
+  res.send(process.env.ADMIN_CHAT_ID || lastSettings.ADMIN_CHAT_ID ? 'sent' : 'ADMIN_CHAT_ID 가 없습니다.');
+});
+
 app.get('/health', (req, res) => res.send('ok'));
 
 /* ---------- 텔레그램 자동 발송 ---------- */
@@ -319,6 +403,10 @@ async function tick() {
       jobs.push(['attend_link', s.ATTEND_LINK_TIME || '09:20', () => L.msgAttendLink_(ctx, today)]);
       jobs.push(['attend_close', ctx.attendDeadline, () => L.msgAttendClose_(ctx, today)]);
     }
+    if (today.slice(8) === '01') {
+      const prev = L.addDays_(today, -1).slice(0, 7);
+      jobs.push(['monthly', s.MONTHLY_TIME || '09:00', () => L.msgMonthly_(ctx, prev)]);
+    }
     const wd = L.WEEKDAYS.indexOf(String(s.WEEKLY_DAY || '토').trim().charAt(0));
     if (L.dow_(today) === (wd < 0 ? 6 : wd)) {
       jobs.push(['weekly', s.WEEKLY_TIME || '09:00', () => L.msgWeekly_(ctx, L.weeklyTarget_(today))]);
@@ -334,13 +422,13 @@ async function tick() {
       if (L.minutes_(hm) - L.minutes_(at) > 10) { await sheets.markSent(sk, L.fmtKST(new Date(), 'full') + ' (건너뜀)'); continue; }
       const text = build();
       if (text) {
-        try { await tg(s, text); } catch (err) { sentLocal.delete(sk); console.error(key + ' 발송 실패:', err.message); continue; }
+        try { await tg(s, text); } catch (err) { sentLocal.delete(sk); alertAdmin(key + ' 발송 실패', err.message); continue; }
         console.log('📨 발송: ' + sk);
       }
       await sheets.markSent(sk, L.fmtKST(new Date(), 'full'));
     }
   } catch (err) {
-    console.error('tick 오류:', err.message);
+    alertAdmin('자동 발송 오류', err.message);
   } finally {
     ticking = false;
   }
