@@ -30,7 +30,8 @@ const PUBLIC_URL = (process.env.PUBLIC_URL ||
   (process.env.RAILWAY_PUBLIC_DOMAIN ? 'https://' + process.env.RAILWAY_PUBLIC_DOMAIN : '')).replace(/\/+$/, '');
 const ADMIN_KEY = process.env.ADMIN_KEY || '';
 const THEMES = { '1': 'cream', '2': 'night', '3': 'plaid' };
-const ATT_THEMES = { '1': 'ice', '2': 'forest', '3': 'clean' };
+// 출결 대시보드 분위기 (설정 탭 ATTEND_THEME, 비우면 1)
+const ATT_THEMES = { '1': 'xmas att-gplaid', '2': 'xmas att-evergreen', '3': 'ice', '4': 'forest', '5': 'clean' };
 
 /* ---------- 공통 ---------- */
 
@@ -88,7 +89,7 @@ function sendDashboard(mode) {
       date: isDate(req.query.date) ? req.query.date : '',
       tab: tabs.indexOf(req.query.tab) >= 0 ? req.query.tab : 'home',
       theme,
-      attTheme: ATT_THEMES[String(settingsCache.ATTEND_THEME || '1').trim()] || 'ice',
+      attTheme: ATT_THEMES[String(settingsCache.ATTEND_THEME || '1').trim()] || 'xmas att-gplaid',
     };
     res.type('html').send(DASH_HTML
       .replace('__INIT_JSON__', JSON.stringify(init).replace(/</g, '\\u003c'))
@@ -225,7 +226,7 @@ app.get('/api/dashboard', async (req, res) => {
       : L.computeDashboard_(ctx, date);
     out.formUrl = PUBLIC_URL ? PUBLIC_URL + '/' : '/';
     out.theme = THEMES[String(data.settings.THEME || '3').trim()] || 'plaid';
-    out.attTheme = ATT_THEMES[String(data.settings.ATTEND_THEME || '1').trim()] || 'ice';
+    out.attTheme = ATT_THEMES[String(data.settings.ATTEND_THEME || '1').trim()] || 'xmas att-gplaid';
     res.json(out);
   } catch (err) {
     console.error('대시보드 오류:', err);

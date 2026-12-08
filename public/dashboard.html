@@ -298,7 +298,7 @@
   var STATE = { date: INIT.date || '', tab: INIT.tab || 'home', data: null };
   var ATT = INIT.mode === 'attend';
   if (ATT) {
-    document.body.className = 'att att-' + (INIT.attTheme || 'ice');
+    document.body.className = 'att att-' + (INIT.attTheme || 'xmas att-gplaid');
     document.querySelector('header .lights').textContent = '📋 ✏️ ⏰ ✅';
     document.title = '특전대 출결 대시보드';
     document.getElementById('title').textContent = '신학 선봉 특전대 출결 대시보드';
@@ -336,7 +336,7 @@
       .then(function (d) {
         if (d.error) throw new Error(d.error);
         STATE.data = d; STATE.date = d.date;
-        if (ATT) document.body.className = 'att att-' + (d.attTheme || 'ice');
+        if (ATT) document.body.className = 'att att-' + (d.attTheme || 'xmas att-gplaid');
         else if (d.theme) document.body.className = 'theme-' + d.theme;
         var q = '?date=' + d.date + (STATE.tab !== 'home' ? '&tab=' + STATE.tab : '');
         history.replaceState(null, '', location.pathname + q);
