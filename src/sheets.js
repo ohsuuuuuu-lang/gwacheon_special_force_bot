@@ -244,4 +244,18 @@ async function rawReportTail(n) {
   return { total: rows.length, header: rows[0], tail: rows.slice(-n).map((r, i) => ({ row: rows.length - n + i + 1, r })) };
 }
 
-module.exports = { repairShiftedRows, SHEET, rawReportTail, loadAll, appendReport, appendAttendance, cancelReport, markSent, invalidate };
+/** 보고 ID 로 줄을 찾아 섭외자(E칸) 이름을 바꿉니다. 바꾼 줄 번호 또는 null */
+async function renameProspect(id, from, to) {
+  const sheets = await client();
+  const res = await sheets.spreadsheets.values.get({ spreadsheetId: SHEET_ID, range: q(SHEET.REPORTS) + '!A:N' });
+  const rows = res.data.values || [];
+  for (let i = 1; i < rows.length; i++) {
+    if (str(rows[i][12]) !== id || str(rows[i][4]) !== from) continue;
+    await sheets.spreadsheets.values.update({ spreadsheetId: SHEET_ID, range: q(SHEET.REPORTS) + '!E' + (i + 1), valueInputOption: 'RAW', requestBody: { values: [[to]] } });
+    invalidate();
+    return i + 1;
+  }
+  return null;
+}
+
+module.exports = { renameProspect, repairShiftedRows, SHEET, rawReportTail, loadAll, appendReport, appendAttendance, cancelReport, markSent, invalidate };

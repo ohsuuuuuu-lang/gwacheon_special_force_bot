@@ -478,6 +478,8 @@ app.listen(PORT, () => {
         const n = await sheets.repairShiftedRows(tab);
         if (n) console.log('🛠️ ' + tab + ' 탭: 열이 밀린 줄 ' + n + '개를 A열부터 바로잡음');
       }
+      // 일회성 (2026-12-08): 정효리 만남 섭외자 이름 박학수 → 김학수
+      console.log('✏️ 이름 수정', await sheets.renameProspect('4ef059af4cd0', '박학수', '김학수') || '대상 없음/이미 수정');
     } catch (e) { console.log('🛠️ 시작 점검 실패', e.message); }
   }, 3000);
 });
