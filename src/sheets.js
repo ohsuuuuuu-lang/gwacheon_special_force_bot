@@ -207,4 +207,12 @@ async function cancelReport(id, at) {
   return null;
 }
 
-module.exports = { loadAll, appendReport, appendAttendance, cancelReport, markSent, invalidate };
+/** 진단용: 보고 탭 마지막 n줄 원본 */
+async function rawReportTail(n) {
+  const sheets = await client();
+  const res = await sheets.spreadsheets.values.get({ spreadsheetId: SHEET_ID, range: q(SHEET.REPORTS) + '!A:N' });
+  const rows = res.data.values || [];
+  return { total: rows.length, header: rows[0], tail: rows.slice(-n).map((r, i) => ({ row: rows.length - n + i + 1, r })) };
+}
+
+module.exports = { rawReportTail, loadAll, appendReport, appendAttendance, cancelReport, markSent, invalidate };

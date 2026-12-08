@@ -451,6 +451,20 @@ if (process.env.SCHEDULER !== 'off') {
   console.log('⏰ 텔레그램 자동 발송 스케줄러 시작 (1분 간격)');
 }
 
-app.listen(PORT, () => console.log('✅ 서버 시작: 포트 ' + PORT + (PUBLIC_URL ? ' · ' + PUBLIC_URL : '')));
+app.listen(PORT, () => {
+  console.log('✅ 서버 시작: 포트 ' + PORT + (PUBLIC_URL ? ' · ' + PUBLIC_URL : ''));
+  // 진단: 보고 탭 마지막 줄들과 오늘 집계
+  setTimeout(async () => {
+    try {
+      const t = await sheets.rawReportTail(8);
+      console.log('🔎 보고 탭 줄 수', t.total, '머리글', JSON.stringify(t.header));
+      t.tail.forEach(x => console.log('🔎 row', x.row, JSON.stringify(x.r.map(v => String(v).slice(0, 25)))));
+      const { ctx } = await getCtx({ fresh: true });
+      const today = ctx.reports.filter(r => r.date === ctx.now.date);
+      console.log('🔎 now', ctx.now.date, ctx.now.hm, '오늘 보고', today.length, '전체', ctx.reports.length,
+        JSON.stringify(ctx.reports.slice(-5).map(r => [r.date, r.name, r.stage, r.score, r.id])));
+    } catch (e) { console.log('🔎 진단 실패', e.message); }
+  }, 3000);
+});
 
 module.exports = { app, tick };
