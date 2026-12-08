@@ -462,6 +462,16 @@ app.listen(PORT, () => {
         const n = await sheets.repairShiftedRows(tab);
         if (n) console.log('🛠️ ' + tab + ' 탭: 열이 밀린 줄 ' + n + '개를 A열부터 바로잡음');
       }
+      {
+        const { ctx: c0 } = await getCtx({ fresh: true });
+        const seen = new Map(); let n = 0;
+        c0.reports.slice().sort((a, b) => (a.at || '').localeCompare(b.at || '')).forEach(r => {
+          const earlier = (seen.get(r.name + '|' + r.stage) || []).filter(x => L.findDuplicate_({ settings: c0.settings, reports: [x] }, r.name, r.stage, r.prospect, r.contact));
+          if (earlier.length) { n++; console.log('🔁 중복', JSON.stringify([r.name, r.stage, r.prospect, r.contact, earlier[0].date + ' ' + (earlier[0].at || '').slice(11, 16), '→', r.date + ' ' + (r.at || '').slice(11, 16)])); }
+          const k = r.name + '|' + r.stage; if (!seen.has(k)) seen.set(k, []); seen.get(k).push(r);
+        });
+        console.log('🔁 중복 보고 합계', n);
+      }
       const t = await sheets.rawReportTail(8);
       console.log('🔎 보고 탭 줄 수', t.total, '머리글', JSON.stringify(t.header));
       t.tail.forEach(x => console.log('🔎 row', x.row, JSON.stringify(x.r.map(v => String(v).slice(0, 25)))));
