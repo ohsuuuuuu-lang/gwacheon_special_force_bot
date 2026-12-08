@@ -478,6 +478,10 @@ app.listen(PORT, () => {
         const n = await sheets.repairShiftedRows(tab);
         if (n) console.log('🛠️ ' + tab + ' 탭: 열이 밀린 줄 ' + n + '개를 A열부터 바로잡음');
       }
+      { // 임시 확인
+        const { ctx: cx } = await getCtx({ fresh: true });
+        cx.reports.filter(r => r.name === '이순영').forEach(r => console.log('🔍', JSON.stringify([r.date, (r.at || '').slice(11, 16), r.stage, r.prospect, r.contact, r.type, r.score, r.id])));
+      }
     } catch (e) { console.log('🛠️ 시작 점검 실패', e.message); }
   }, 3000);
 });
