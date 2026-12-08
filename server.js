@@ -143,7 +143,11 @@ app.get('/api/config', async (req, res) => {
       members: ctx.members,
       stages: ctx.stages,
       // 전도단계별 안내 문구: 설정 탭 NOTICE_<단계> (예: NOTICE_만남). 기본은 만남 사진보고 안내
-      stageNotices: Object.assign({ '만남': '📸 반드시 사진보고 해주세요.\n사진보고 미완료시 수치보고가 안됩니다.' },
+      stageNotices: Object.assign({
+        '만남': '📸 반드시 사진보고 해주세요.\n사진보고 미완료시 수치보고가 안됩니다.',
+        '따기': '🗣️ 대장님에게 반드시 피드백 진행해주세요.',
+        '복음방': '🗣️ 대장님에게 반드시 피드백 진행해주세요.',
+      },
         Object.keys(ctx.settings).filter(k => k.indexOf('NOTICE_') === 0)
           .reduce((o, k) => { o[k.slice(7)] = ctx.settings[k]; return o; }, {})),
       types: L.splitList_(ctx.settings.TYPE_OPTIONS).filter(t => t !== L.NO_ACTIVITY).concat([L.NO_ACTIVITY]),
