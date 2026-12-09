@@ -219,7 +219,7 @@ function buildCtx_(data) {
     attendDays: splitList_(s.ATTEND_DAYS || '월,수,금').map(x => WEEKDAYS.indexOf(x.charAt(0))).filter(x => x >= 0),
     attendTime: normHM_(s.ATTEND_TIME) || '09:30',
     attendDeadline: normHM_(s.ATTEND_DEADLINE) || '10:00',
-    attendCheckBy: normHM_(s.ATTEND_MID_TIME) || '09:30', // 조장 체크 마감 = 중간 결과 시각
+    attendCheckBy: normHM_(s.ATTEND_MID_TIME) || '09:30', // 조장 체크 마감 시각
     now: data.now || { date: todayStr_(), hm: nowHM_() },
     day(date) { return byDate.get(date) || empty; },
   };
@@ -615,7 +615,7 @@ function msgAttendNudge_(ctx, date) {
   const a = computeAttend_(ctx, date);
   const left = a.groups.filter(g => g.checked < g.total);
   if (!left.length) return '';
-  const lines = ['⏰ <b>출결 체크가 아직 끝나지 않았어요</b> (최종 결과 ' + ctx.attendDeadline + ')', '', '체크가 남은 조'];
+  const lines = ['⏰ <b>출결 체크가 아직 끝나지 않았어요</b> (결과 ' + ctx.attendDeadline + ')', '', '체크가 남은 조'];
   left.forEach(g => lines.push('• <b>' + esc_(g.name) + ' 조장님</b> (' + (g.total - g.checked) + '명 남음)'));
   if (ctx.settings.ATTEND_URL) lines.push('', '👉 ' + ctx.settings.ATTEND_URL);
   return lines.join('\n');
@@ -624,7 +624,7 @@ function msgAttendNudge_(ctx, date) {
 function msgAttendClose_(ctx, date, interim) { // interim: 09:30 중간 결과
   const a = computeAttend_(ctx, date);
   const c = a.counts;
-  const lines = ['🟦🟦🟦🟦🟦🟦🟦🟦', '📋 <b>' + labelDate_(date) + (interim ? ' 출결 중간 결과' : ' 출결 최종 결과') + '</b>', '🟦🟦🟦🟦🟦🟦🟦🟦', '',
+  const lines = ['🟦🟦🟦🟦🟦🟦🟦🟦', '📋 <b>' + labelDate_(date) + (interim ? ' 출결 중간 결과' : ' 출결 결과') + '</b>', '🟦🟦🟦🟦🟦🟦🟦🟦', '',
     '출석 ' + c.출석 + ' · 지각 ' + c.지각 + ' · 결석 ' + c.결석 + (c.미체크 ? ' · 미체크 ' + c.미체크 : '')];
   if (a.late.length) lines.push('', '⏰ 지각: ' + a.late.map(x => esc_(x.name)).join(', '));
   if (a.absent.length) lines.push('', '🙅 결석: ' + a.absent.map(x => esc_(x.name)).join(', '));
