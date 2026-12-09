@@ -624,7 +624,7 @@ function msgAttendNudge_(ctx, date) {
 function msgAttendClose_(ctx, date, interim) { // interim: 09:30 중간 결과
   const a = computeAttend_(ctx, date);
   const c = a.counts;
-  const lines = ['📋 <b>' + labelDate_(date) + (interim ? ' 출결 중간 결과' : ' 출결 최종 결과') + '</b>', '',
+  const lines = ['🟦🟦🟦🟦🟦🟦🟦🟦', '📋 <b>' + labelDate_(date) + (interim ? ' 출결 중간 결과' : ' 출결 최종 결과') + '</b>', '🟦🟦🟦🟦🟦🟦🟦🟦', '',
     '출석 ' + c.출석 + ' · 지각 ' + c.지각 + ' · 결석 ' + c.결석 + (c.미체크 ? ' · 미체크 ' + c.미체크 : '')];
   if (a.late.length) lines.push('', '⏰ 지각: ' + a.late.map(x => esc_(x.name)).join(', '));
   if (a.absent.length) lines.push('', '🙅 결석: ' + a.absent.map(x => esc_(x.name)).join(', '));
