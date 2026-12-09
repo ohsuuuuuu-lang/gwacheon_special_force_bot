@@ -721,8 +721,8 @@ function computeMe_(ctx, name, date) {
 
   // 출결 (이번 달)
   const att = computeAttendCum_(ctx, mFrom, mTo).rows.filter(p => p.name === name)[0] || { 출석: 0, 지각: 0, 결석: 0, rate: null };
-  const sk = computeAttendStreaks_(ctx, date);
-  const attStreak = sk.late.concat(sk.absent).filter(x => x.name === name)[0];
+  const freqLate = computeFrequentAbsent_(ctx, date, '지각').filter(x => x.name === name)[0];
+  const freqAbs = computeFrequentAbsent_(ctx, date, '결석').filter(x => x.name === name)[0];
   const todayAtt = attendOf_(ctx, date).get(name);
 
   // 알림
@@ -731,7 +731,8 @@ function computeMe_(ctx, name, date) {
   if (under >= 2 && todayScore < ctx.targetOn(date)) warn.push('🕯️ ' + under + '일 연속 미달성이에요. 오늘은 ' + ctx.targetOn(date) + '점 꼭 채워봐요!');
   const fw = findWarn_(ctx, date).filter(x => x.name === name)[0];
   if (fw) warn.push('🚶 ' + fw.days + '일째 ' + fw.types.join('·') + ' 찾기만 했어요. 노방찾기를 시도해 주세요!');
-  if (attStreak) warn.push((attStreak.dates[0] && sk.late.indexOf(attStreak) >= 0 ? '⏰ 지각 ' : '🙅 결석 ') + attStreak.days + '회 연속이에요.');
+  if (freqLate) warn.push('⏰ 잦은 지각: 지금까지 지각 ' + freqLate.days + '회예요.');
+  if (freqAbs) warn.push('🙅 잦은 결석: 지금까지 결석 ' + freqAbs.days + '회예요.');
 
   return {
     name: name, group: m.group, date: date, label: labelDate_(date), target: ctx.targetOn(date), deadline: ctx.deadline,
