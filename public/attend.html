@@ -34,6 +34,7 @@
   .seg button.on[data-s="결석"] { background:#fdecec; border-color:var(--red); color:var(--red); }
   .reason { margin:8px 0 0 78px; }
   .reason input { width:100%; padding:10px 12px; border:1px solid #f3b4b4; border-radius:9px; font-size:15px; font-family:inherit; background:#fffafa; }
+  .absent-note { margin-top:6px; padding:8px 10px; border-radius:8px; background:#fdecec; color:#b91c1c; font-weight:800; font-size:14px; }
   .reason input:focus { outline:none; border-color:var(--red); }
   .all { display:flex; justify-content:flex-end; margin:4px 0 0; }
   .all button { border:0; background:none; color:var(--g2); font-weight:700; font-size:14px; font-family:inherit; cursor:pointer; padding:6px 0; }
@@ -110,7 +111,8 @@
         '<div class="seg">' + ['출석', '지각', '결석'].map(function (s) {
           return '<button type="button" data-n="' + esc(x.name) + '" data-s="' + s + '" class="' + (e.status === s ? 'on' : '') + '">' + s + '</button>';
         }).join('') + '</div></div>' +
-        (e.status === '결석' ? '<div class="reason"><input data-r="' + esc(x.name) + '" placeholder="결석 사유 (필수)" value="' + esc(e.reason) + '" maxlength="200"></div>' : '') +
+        (e.status === '결석' ? '<div class="reason"><input data-r="' + esc(x.name) + '" placeholder="결석 사유 (필수)" value="' + esc(e.reason) + '" maxlength="200">' +
+          '<div class="absent-note">📞 결석시 신학총무님에게 개별보고 부탁드립니다</div></div>' : '') +
         '</div>';
     }).join('');
     $('err').textContent = '';
