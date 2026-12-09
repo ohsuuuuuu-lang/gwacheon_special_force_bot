@@ -471,6 +471,22 @@ if (process.env.SCHEDULER !== 'off') {
   console.log('⏰ 텔레그램 자동 발송 스케줄러 시작 (1분 간격)');
 }
 
+/** 단톡방 이전 출결 기록(data/attend_history.tsv)을 출결 탭에 한 번만 넣습니다.
+ *  이미 같은 날짜·이름 기록이 있으면 건너뜀(봇으로 체크한 기록 우선). */
+async function importAttendHistory() {
+  const KEY = 'import_attend_history_v1';
+  const file = path.join(__dirname, 'data', 'attend_history.tsv');
+  if (!fs.existsSync(file)) return;
+  const data = await sheets.loadAll({ fresh: true });
+  if (data.sent.has(KEY)) return;
+  const have = new Set(data.attend.map(a => a.date + '|' + a.name));
+  const rows = fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map(l => l.split('\t'))
+    .filter(r => r.length >= 6 && !have.has(r[0] + '|' + r[1]));
+  if (rows.length) await sheets.appendAttendance(rows);
+  await sheets.markSent(KEY, new Date().toISOString());
+  console.log('📥 이전 출결 기록 ' + rows.length + '줄 추가');
+}
+
 app.listen(PORT, () => {
   console.log('✅ 서버 시작: 포트 ' + PORT + (PUBLIC_URL ? ' · ' + PUBLIC_URL : ''));
   // 진단: 보고 탭 마지막 줄들과 오늘 집계
@@ -481,6 +497,7 @@ app.listen(PORT, () => {
         if (n) console.log('🛠️ ' + tab + ' 탭: 열이 밀린 줄 ' + n + '개를 A열부터 바로잡음');
       }
     } catch (e) { console.log('🛠️ 시작 점검 실패', e.message); }
+    try { await importAttendHistory(); } catch (e) { console.log('📥 이전 출결 가져오기 실패', e.message); }
   }, 3000);
 });
 
