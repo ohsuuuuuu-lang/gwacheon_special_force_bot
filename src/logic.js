@@ -628,11 +628,6 @@ function msgAttendClose_(ctx, date, interim) { // interim: 09:30 중간 결과
     lines.push('', '⏰ <b>연속 지각</b>');
     sk.late.forEach(x => lines.push('• ' + esc_(x.name) + ' ' + x.days + '회 연속'));
   }
-  const fa = computeFrequentAbsent_(ctx, date);
-  if (fa.length) {
-    lines.push('', '🙅 <b>잦은 결석 (2회 이상)</b>');
-    fa.forEach(x => lines.push('• ' + esc_(x.name) + ' ' + x.days + '회'));
-  }
   if (a.uncheckedGroups.length) {
     lines.push('', '❗ <b>출결 미체크</b>');
     a.groups.filter(g => g.checked < g.total).forEach(g =>
