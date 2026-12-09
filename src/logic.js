@@ -154,6 +154,8 @@ function buildCtx_(data) {
   const stageScore = new Map(data.stages.map(x => [x.name, x.score]));
   const memberGroup = new Map(data.members.map(m => [m.name, m.group]));
   const startDate = normDate_(s.START_DATE) || '2000-01-01';
+  // 출결 누적 시작일(없으면 START_DATE). 이전 단톡방 출결을 누적에 넣을 때 사용
+  const attendStartDate = normDate_(s.ATTEND_START_DATE) || startDate;
   // 일일목표: 설정 탭 TARGET_SCORE (모든 날짜). 날짜별로 다르게 하려면 TARGET_HISTORY('2026-12-01=6, 2026-12-09=3' — 그 날짜부터 적용)
   const curTarget = Number(s.TARGET_SCORE) || 0;
   const targetHist = String(s.TARGET_HISTORY || '').split(/[,\n]/).map(x => x.split('='))
@@ -211,6 +213,7 @@ function buildCtx_(data) {
     holidays: new Set(BUILTIN_HOLIDAYS.concat(data.holidays || [])),
     reports: reports,
     attend: data.attend || [],
+    attendStartDate,
     attendDays: splitList_(s.ATTEND_DAYS || '월,수,금').map(x => WEEKDAYS.indexOf(x.charAt(0))).filter(x => x >= 0),
     attendTime: normHM_(s.ATTEND_TIME) || '09:30',
     attendDeadline: normHM_(s.ATTEND_DEADLINE) || '10:00',
@@ -506,11 +509,11 @@ function computeAttend_(ctx, date) {
 /** 누적 출결 (출결일 기준, 오늘 포함) */
 function computeAttendCum_(ctx, from, to) {
   const dates = [];
-  let d = ctx.startDate < '2000-01-02' ? (ctx.attend.reduce((m, r) => (r.date < m ? r.date : m), ctx.now.date)) : ctx.startDate;
+  let d = ctx.attendStartDate < '2000-01-02' ? (ctx.attend.reduce((m, r) => (r.date < m ? r.date : m), ctx.now.date)) : ctx.attendStartDate;
   if (from && from > d) d = from;
   to = to && to < ctx.now.date ? to : ctx.now.date;
   for (let i = 0; i < 2000 && d <= to; i++) {
-    if (isAttendDay_(ctx, d)) dates.push(d);
+    if (isAttendDay_(ctx, d) && attendOf_(ctx, d).size > 0) dates.push(d); // 기록 없는 날은 출결일 수에서 제외
     d = addDays_(d, 1);
   }
   const per = new Map(ctx.members.map(m => [m.name, { name: m.name, group: m.group, 출석: 0, 지각: 0, 결석: 0 }]));
@@ -533,7 +536,7 @@ function lastAttendDay_(ctx, date) {
 function computeAttendStreaks_(ctx, date) {
   const days = [];
   let d = date;
-  for (let i = 0; i < 400 && d >= ctx.startDate && days.length < 60; i++) {
+  for (let i = 0; i < 400 && d >= ctx.attendStartDate && days.length < 60; i++) {
     if (isAttendDay_(ctx, d)) days.push(d);
     d = addDays_(d, -1);
   }
@@ -560,7 +563,10 @@ function computeAttendMonth_(ctx, date) {
   const month = date.slice(0, 7);
   const dates = [];
   let d = month + '-01';
-  while (d.slice(0, 7) === month && d <= ctx.now.date) { if (isAttendDay_(ctx, d) && d >= ctx.startDate) dates.push(d); d = addDays_(d, 1); }
+  while (d.slice(0, 7) === month && d <= ctx.now.date) { if (isAttendDay_(ctx, d) && d >= ctx.attendStartDate) dates.push(d); d = addDays_(d, 1); }
+  // 기록이 하나도 없는 출결일은 표에서 뺌 (오늘은 체크 전이어도 표시)
+  const kept = dates.filter(x => x === ctx.now.date || attendOf_(ctx, x).size > 0);
+  dates.length = 0; kept.forEach(x => dates.push(x));
   const recs = dates.map(x => attendOf_(ctx, x));
   return {
     month: Number(month.slice(5)),
