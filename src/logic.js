@@ -624,10 +624,14 @@ function msgAttendClose_(ctx, date, interim) { // interim: 09:30 중간 결과
   if (a.late.length) lines.push('', '⏰ 지각: ' + a.late.map(x => esc_(x.name)).join(', '));
   if (a.absent.length) lines.push('', '🙅 결석: ' + a.absent.map(x => esc_(x.name)).join(', '));
   const sk = computeAttendStreaks_(ctx, date);
-  if (sk.late.length || sk.absent.length) {
-    lines.push('', '🔁 <b>연속</b>');
-    sk.late.forEach(x => lines.push('• ' + esc_(x.name) + ' 지각 ' + x.days + '회 연속'));
-    sk.absent.forEach(x => lines.push('• ' + esc_(x.name) + ' 결석 ' + x.days + '회 연속'));
+  if (sk.late.length) {
+    lines.push('', '⏰ <b>연속 지각</b>');
+    sk.late.forEach(x => lines.push('• ' + esc_(x.name) + ' ' + x.days + '회 연속'));
+  }
+  const fa = computeFrequentAbsent_(ctx, date);
+  if (fa.length) {
+    lines.push('', '🙅 <b>잦은 결석 (2회 이상)</b>');
+    fa.forEach(x => lines.push('• ' + esc_(x.name) + ' ' + x.days + '회'));
   }
   if (a.uncheckedGroups.length) {
     lines.push('', '❗ <b>출결 미체크</b>');
