@@ -128,7 +128,7 @@
       if (e.status === '결석') { var inp = document.querySelector('input[data-r="' + t.dataset.n + '"]'); if (inp) inp.focus(); }
     }
   });
-  document.addEventListener('input', function (ev) { if (ev.target.dataset.r) edit[ev.target.dataset.r].reason = ev.target.value; });
+  document.addEventListener('input', function (ev) { if (ev.target.dataset.r) { edit[ev.target.dataset.r].reason = ev.target.value; $('err').textContent = ''; } });
 
   $('allBtn').addEventListener('click', function () {
     group().rows.forEach(function (x) { if (!edit[x.name].status) edit[x.name].status = '출석'; });
