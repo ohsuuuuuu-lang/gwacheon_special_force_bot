@@ -54,4 +54,4 @@ cp .env.example .env   # 값 채우기
 npm start
 ```
 
-- `ATTEND_START_DATE`: 출결 누적·월별표 시작일 (없으면 START_DATE). 기록이 하나도 없는 출결일은 표·출결일 수에서 빠짐
+- `ATTEND_START_DATE`: 출결 누적·월별표 시작일 (기본 2026-10-19). 기록이 하나도 없는 출결일은 표·출결일 수에서 빠짐

@@ -155,7 +155,7 @@ function buildCtx_(data) {
   const memberGroup = new Map(data.members.map(m => [m.name, m.group]));
   const startDate = normDate_(s.START_DATE) || '2000-01-01';
   // 출결 누적 시작일(없으면 START_DATE). 이전 단톡방 출결을 누적에 넣을 때 사용
-  const attendStartDate = normDate_(s.ATTEND_START_DATE) || startDate;
+  const attendStartDate = normDate_(s.ATTEND_START_DATE) || '2026-10-19'; // 단톡방 이전 출결 포함
   // 일일목표: 설정 탭 TARGET_SCORE (모든 날짜). 날짜별로 다르게 하려면 TARGET_HISTORY('2026-12-01=6, 2026-12-09=3' — 그 날짜부터 적용)
   const curTarget = Number(s.TARGET_SCORE) || 0;
   const targetHist = String(s.TARGET_HISTORY || '').split(/[,\n]/).map(x => x.split('='))
@@ -558,6 +558,20 @@ function computeAttendStreaks_(ctx, date) {
   return out;
 }
 
+/** 잦은 결석: 출결 시작일~날짜 사이 결석 2회 이상 (연속 아니어도), 많은 순 */
+function computeFrequentAbsent_(ctx, date) {
+  const dates = [];
+  for (let d = ctx.attendStartDate < '2000-01-02' ? date : ctx.attendStartDate, i = 0; d <= date && i < 2000; d = addDays_(d, 1), i++) {
+    if (isAttendDay_(ctx, d)) dates.push(d);
+  }
+  const recs = dates.map(x => attendOf_(ctx, x));
+  return ctx.members.map(m => {
+    const ds = [];
+    dates.forEach((x, i) => { const r = recs[i].get(m.name); if (r && r.status === '결석') ds.push({ date: x, label: labelDate_(x), reason: r.reason }); });
+    return { name: m.name, group: m.group, days: ds.length, dates: ds };
+  }).filter(x => x.days >= 2).sort((a, b) => b.days - a.days);
+}
+
 /** 이번 달 출결표 (사람 × 출결일) */
 function computeAttendMonth_(ctx, date) {
   const month = date.slice(0, 7);
@@ -636,6 +650,7 @@ function computeAttendDashboard_(ctx, date) {
     attendDays: ctx.attendDays,
     attend: computeAttend_(ctx, date),
     streaks: computeAttendStreaks_(ctx, date),
+    frequentAbsent: computeFrequentAbsent_(ctx, date),
     month: computeAttendMonth_(ctx, date),
     cum: computeAttendCum_(ctx),
     generatedAt: ctx.now.date + ' ' + ctx.now.hm,
