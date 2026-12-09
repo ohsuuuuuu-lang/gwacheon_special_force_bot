@@ -558,8 +558,9 @@ function computeAttendStreaks_(ctx, date) {
   return out;
 }
 
-/** 잦은 결석: 출결 시작일~날짜 사이 결석 2회 이상 (연속 아니어도), 많은 순 */
-function computeFrequentAbsent_(ctx, date) {
+/** 잦은 결석/지각: 출결 시작일~날짜 사이 2회 이상 (연속 아니어도), 많은 순 */
+function computeFrequentAbsent_(ctx, date, status) {
+  status = status || '결석';
   const dates = [];
   for (let d = ctx.attendStartDate < '2000-01-02' ? date : ctx.attendStartDate, i = 0; d <= date && i < 2000; d = addDays_(d, 1), i++) {
     if (isAttendDay_(ctx, d)) dates.push(d);
@@ -567,7 +568,7 @@ function computeFrequentAbsent_(ctx, date) {
   const recs = dates.map(x => attendOf_(ctx, x));
   return ctx.members.map(m => {
     const ds = [];
-    dates.forEach((x, i) => { const r = recs[i].get(m.name); if (r && r.status === '결석') ds.push({ date: x, label: labelDate_(x), reason: r.reason }); });
+    dates.forEach((x, i) => { const r = recs[i].get(m.name); if (r && r.status === status) ds.push({ date: x, label: labelDate_(x), reason: r.reason }); });
     return { name: m.name, group: m.group, days: ds.length, dates: ds };
   }).filter(x => x.days >= 2).sort((a, b) => b.days - a.days);
 }
@@ -623,11 +624,6 @@ function msgAttendClose_(ctx, date, interim) { // interim: 09:30 중간 결과
     '출석 ' + c.출석 + ' · 지각 ' + c.지각 + ' · 결석 ' + c.결석 + (c.미체크 ? ' · 미체크 ' + c.미체크 : '')];
   if (a.late.length) lines.push('', '⏰ 지각: ' + a.late.map(x => esc_(x.name)).join(', '));
   if (a.absent.length) lines.push('', '🙅 결석: ' + a.absent.map(x => esc_(x.name)).join(', '));
-  const sk = computeAttendStreaks_(ctx, date);
-  if (sk.late.length) {
-    lines.push('', '⏰ <b>연속 지각</b>');
-    sk.late.forEach(x => lines.push('• ' + esc_(x.name) + ' ' + x.days + '회 연속'));
-  }
   if (a.uncheckedGroups.length) {
     lines.push('', '❗ <b>출결 미체크</b>');
     a.groups.filter(g => g.checked < g.total).forEach(g =>
@@ -650,6 +646,7 @@ function computeAttendDashboard_(ctx, date) {
     attend: computeAttend_(ctx, date),
     streaks: computeAttendStreaks_(ctx, date),
     frequentAbsent: computeFrequentAbsent_(ctx, date),
+    frequentLate: computeFrequentAbsent_(ctx, date, '지각'),
     month: computeAttendMonth_(ctx, date),
     cum: computeAttendCum_(ctx),
     generatedAt: ctx.now.date + ' ' + ctx.now.hm,

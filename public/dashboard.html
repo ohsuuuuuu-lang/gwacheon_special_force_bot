@@ -501,7 +501,7 @@
     else if (STATE.tab === 'cum') out = renderAttendCum(d.cum) || '<div class="notice">아직 출결 기록이 없습니다.</div>';
     else {
       if (!d.attend.isDay) out += '<div class="notice">📋 ' + esc(d.label) + '은 출결일이 아닙니다. (' + d.days.join('·') + '요일)</div>';
-      out += renderAttend(d.attend) + renderStreaks(d.streaks, d.frequentAbsent);
+      out += renderAttend(d.attend) + renderStreaks(d.streaks, d.frequentAbsent, d.frequentLate);
     }
     document.getElementById('view').innerHTML = out;
     document.getElementById('rules').innerHTML = '';
@@ -511,13 +511,13 @@
       '<div class="bye">' + BYE + '</div>';
   }
 
-  function renderStreaks(sk, fa) {
+  function renderStreaks(sk, fa, fl) {
     var dates = function (x, withReason) {
       return x.dates.slice().reverse().map(function (t) { return esc(t.label) + (withReason && t.reason ? ' <span class="muted">(' + esc(t.reason) + ')</span>' : ''); }).join('<br>');
     };
-    var lr = sk.late.map(function (x) { return '<tr><td class="name">' + esc(x.name) + '</td><td>' + esc(x.group) + '</td><td><b>' + x.days + '회</b></td><td>' + dates(x) + '</td></tr>'; });
+    var lr = (fl || []).map(function (x) { return '<tr><td class="name">' + esc(x.name) + '</td><td>' + esc(x.group) + '</td><td><b>' + x.days + '회</b></td><td style="text-align:left">' + dates(x) + '</td></tr>'; });
     var ar = (fa || []).map(function (x) { return '<tr><td class="name">' + esc(x.name) + '</td><td>' + esc(x.group) + '</td><td><b>' + x.days + '회</b></td><td style="text-align:left">' + dates(x, true) + '</td></tr>'; });
-    return card('⏰ 연속 지각', table(['활동자', '조', '연속', '날짜'], lr, '👍 해당자 없음'), lr.length ? lr.length + '명 · 2회 이상' : '2회 이상', 'red') +
+    return card('⏰ 잦은 지각', table(['활동자', '조', '지각', '날짜'], lr, '👍 해당자 없음'), lr.length ? lr.length + '명 · 2회 이상' : '2회 이상', 'red') +
       card('🙅 잦은 결석', table(['활동자', '조', '결석', '날짜 (사유)'], ar, '👍 해당자 없음'), ar.length ? ar.length + '명 · 2회 이상' : '2회 이상', 'red');
   }
 
