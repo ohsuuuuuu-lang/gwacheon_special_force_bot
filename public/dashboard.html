@@ -528,7 +528,10 @@
       return '<tr><td class="name">' + esc(r.name) + '</td><td>' + esc(r.group) + '</td>' + r.cells.map(function (c) { return '<td>' + (mark[c] || '<span class="muted">-</span>') + '</td>'; }).join('') + '</tr>';
     });
     return card('📅 ' + m.month + '월 출결표', table(['활동자', '조'].concat(m.dates.map(function (x) { return esc(x.label.replace(/\(.*/, '')) + '<br><small>' + esc(x.label.replace(/^.*\(/, '(')) + '</small>'; })), rows) +
-      '<div class="muted" style="margin-top:10px;font-size:14px">○ 출석 · 지 지각 · 결 결석 · - 미체크</div>', '', 'gold');
+      '<div class="muted" style="margin-top:10px;font-size:14px">○ 출석 · 지 지각 · 결 결석 · - 미체크</div>', '', 'gold') +
+      card('🙅 ' + m.month + '월 결석 사유', table(['날짜', '활동자', '조', '사유'], (m.absences || []).map(function (x) {
+        return '<tr><td>' + esc(x.label) + '</td><td class="name">' + esc(x.name) + '</td><td>' + esc(x.group) + '</td><td style="text-align:left">' + (x.reason ? esc(x.reason) : '<span class="muted">사유 없음</span>') + '</td></tr>';
+      }), '👍 결석 없음'), (m.absences || []).length ? (m.absences || []).length + '건' : '', 'red');
   }
 
   function renderAttend(a) {

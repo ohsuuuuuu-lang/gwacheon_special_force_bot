@@ -572,6 +572,10 @@ function computeAttendMonth_(ctx, date) {
     month: Number(month.slice(5)),
     dates: dates.map(x => ({ date: x, label: labelDate_(x) })),
     rows: ctx.members.map(m => ({ name: m.name, group: m.group, cells: recs.map(r => (r.get(m.name) || {}).status || '') })),
+    // 결석 사유 (날짜순, 같은 날은 명단 순)
+    absences: dates.reduce((out, x, i) => out.concat(ctx.members
+      .filter(m => (recs[i].get(m.name) || {}).status === '결석')
+      .map(m => ({ date: x, label: labelDate_(x), name: m.name, group: m.group, reason: recs[i].get(m.name).reason || '' }))), []),
   };
 }
 
