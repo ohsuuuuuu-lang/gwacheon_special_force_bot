@@ -341,6 +341,7 @@ app.get('/admin/preview', requireAdmin, async (req, res) => {
     '[마감]\n' + L.msgDeadline_(ctx, d),
     '[주간보고]\n' + L.msgWeekly_(ctx, L.weeklyTarget_(d)),
     '[출결 링크]\n' + L.msgAttendLink_(ctx, d),
+    '[출결 중간 결과 09:30]\n' + L.msgAttendClose_(ctx, d, true),
     '[출결 독촉 09:50]\n' + (L.msgAttendNudge_(ctx, d) || '(모든 조 체크 완료 → 발송 안 함)'),
     '[출결 결과]\n' + L.msgAttendClose_(ctx, d),
     '[월간 결산]\n' + L.msgMonthly_(ctx, d.slice(0, 7)),
@@ -430,6 +431,7 @@ async function tick() {
     }
     if (L.isAttendDay_(ctx, today)) {
       jobs.push(['attend_link', s.ATTEND_LINK_TIME || '09:20', () => L.msgAttendLink_(ctx, today)]);
+      jobs.push(['attend_mid', s.ATTEND_MID_TIME || '09:30', () => L.msgAttendClose_(ctx, today, true)]);
       jobs.push(['attend_nudge', s.ATTEND_NUDGE_TIME || '09:50', () => L.msgAttendNudge_(ctx, today)]);
       jobs.push(['attend_close', ctx.attendDeadline, () => L.msgAttendClose_(ctx, today)]);
     }

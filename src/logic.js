@@ -591,10 +591,10 @@ function msgAttendNudge_(ctx, date) {
   return lines.join('\n');
 }
 
-function msgAttendClose_(ctx, date) {
+function msgAttendClose_(ctx, date, interim) { // interim: 09:30 중간 결과
   const a = computeAttend_(ctx, date);
   const c = a.counts;
-  const lines = ['📋 <b>' + labelDate_(date) + ' 출결 결과</b>', '',
+  const lines = ['📋 <b>' + labelDate_(date) + (interim ? ' 출결 중간 결과' : ' 출결 최종 결과') + '</b>', '',
     '출석 ' + c.출석 + ' · 지각 ' + c.지각 + ' · 결석 ' + c.결석 + (c.미체크 ? ' · 미체크 ' + c.미체크 : '')];
   if (a.late.length) lines.push('', '⏰ 지각: ' + a.late.map(x => esc_(x.name)).join(', '));
   if (a.absent.length) lines.push('', '🙅 결석: ' + a.absent.map(x => esc_(x.name)).join(', '));
@@ -610,6 +610,7 @@ function msgAttendClose_(ctx, date) {
       lines.push('• ' + esc_(g.name) + ' 조장님: ' + g.rows.filter(x => !x.status).map(x => esc_(x.name)).join(', ')));
     if (ctx.settings.ATTEND_URL) lines.push('', '👉 체크: ' + ctx.settings.ATTEND_URL);
   }
+  if (interim) lines.push('', '※ 최종 결과는 ' + ctx.attendDeadline + '에 올라와요');
   if (ctx.settings.ATTEND_URL) lines.push('', '📊 출결 대시보드: ' + ctx.settings.ATTEND_URL + '/dashboard');
   return lines.join('\n');
 }
