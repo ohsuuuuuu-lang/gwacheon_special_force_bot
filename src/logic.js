@@ -46,7 +46,9 @@ function byGroupLines_(ctx, list, fmt) {
 function msgMorning_(ctx, date) {
   const s = ctx.settings;
   return [
-    '📢 <b>' + labelDate_(date) + ' 특전대 활동보고</b>',
+    '🟥🟥🟥🟥🟥🟥🟥🟥',
+    '📢 <b>[전체 대원] ' + labelDate_(date) + ' 활동보고</b>',
+    '🟥🟥🟥🟥🟥🟥🟥🟥',
     '',
     '오늘 활동은 아래 링크로 보고해주세요.',
     '⏰ 마감: <b>' + ctx.deadline + '</b>',
@@ -597,7 +599,9 @@ function computeAttendMonth_(ctx, date) {
 function msgAttendLink_(ctx, date) {
   const url = ctx.settings.ATTEND_URL || '';
   return [
-    '📋 <b>' + labelDate_(date) + ' 출결 체크</b>',
+    '🟩🟩🟩🟩🟩🟩🟩🟩',
+    '📋 <b>[조장님] ' + labelDate_(date) + ' 출결 체크</b>',
+    '🟩🟩🟩🟩🟩🟩🟩🟩',
     '',
     '조장님들, 출석 기준 <b>' + ctx.attendTime + '</b> 입니다.',
     '조원 출결(출석·지각·결석)을 <b>' + ctx.attendCheckBy + '</b>까지 체크해 주세요.',
