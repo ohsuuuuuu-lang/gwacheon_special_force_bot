@@ -508,6 +508,12 @@ app.listen(PORT, () => {
       }
     } catch (e) { console.log('🛠️ 시작 점검 실패', e.message); }
     try { await regroup1210(); } catch (e) { console.log('👥 조 재편성 실패', e.message); }
+    try {
+      const d = await sheets.loadAll({ fresh: true });
+      const by = {};
+      d.members.forEach(m => { (by[m.group] = by[m.group] || []).push(m.name); });
+      console.log('👥 현재 명단: ' + Object.keys(by).sort().map(g => g + '(' + by[g].length + ') ' + by[g].join(',')).join(' / '));
+    } catch (e) { /* 진단용 */ }
     try { await importAttendHistory(); } catch (e) { console.log('📥 이전 출결 가져오기 실패', e.message); }
   }, 3000);
 });
