@@ -103,7 +103,7 @@ function msgDeadline_(ctx, date) {
   }
   if (h.top3.length) {
     lines.push('🏆 <b>오늘 TOP3</b>');
-    h.top3.forEach((x, i) => lines.push((i + 1) + '. ' + esc_(x.name) + ' ' + x.score + '점 — ' + countsText_(ctx, x.counts)));
+    h.top3.forEach((x, i) => lines.push((i + 1) + '. ' + esc_(x.name) + ' ' + x.score + '점' + (countsText_(ctx, x.counts) ? ' — ' + countsText_(ctx, x.counts) : '')));
     lines.push('');
   }
   const link = dashLink_(ctx, { date: date });
@@ -361,7 +361,8 @@ function dailyCounts_(ctx, counts) {
 
 /** "찾기 0건 · 만남 1건 · 따기 0건 · 복음방 0건" */
 function countsText_(ctx, counts) {
-  return ctx.dailyStages.map(st => st + ' ' + ((counts && counts[st]) || 0) + '건').join(' · ');
+  // 1건 이상인 단계만
+  return ctx.dailyStages.filter(st => counts && counts[st] > 0).map(st => st + ' ' + counts[st] + '건').join(' · ');
 }
 
 /** 이번 달 월목표 현황 (신카접수·수신서작성·센터등록 등) */
