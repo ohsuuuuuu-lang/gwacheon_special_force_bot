@@ -507,6 +507,14 @@ app.listen(PORT, () => {
         if (n) console.log('🛠️ ' + tab + ' 탭: 열이 밀린 줄 ' + n + '개를 A열부터 바로잡음');
       }
     } catch (e) { console.log('🛠️ 시작 점검 실패', e.message); }
+    try { // 12/10 요청: 리마인드 21:00, 22:00 (한 번만)
+      const d = await sheets.loadAll({ fresh: true });
+      if (!d.sent.has('remind_times_2200')) {
+        await sheets.setSetting('REMIND_TIMES', '21:00, 22:00');
+        await sheets.markSent('remind_times_2200', new Date().toISOString());
+        console.log('⚙️ REMIND_TIMES → 21:00, 22:00');
+      }
+    } catch (e) { console.log('⚙️ 설정 변경 실패', e.message); }
     try { await regroup1210(); } catch (e) { console.log('👥 조 재편성 실패', e.message); }
     try {
       const d = await sheets.loadAll({ fresh: true });

@@ -274,4 +274,18 @@ async function updateMembers(groups, off) {
   return data.length;
 }
 
-module.exports = { updateMembers, renameProspect, repairShiftedRows, SHEET, rawReportTail, loadAll, appendReport, appendAttendance, cancelReport, markSent, invalidate };
+/** 설정 탭 값 바꾸기 (A열 키 → B열 값). 키가 없으면 맨 아래에 추가 */
+async function setSetting(key, value) {
+  const sheets = await client();
+  const res = await sheets.spreadsheets.values.get({ spreadsheetId: SHEET_ID, range: q(SHEET.SETTINGS) + '!A:A' });
+  const rows = res.data.values || [];
+  const i = rows.findIndex(r => str(r[0]) === key);
+  if (i >= 0) {
+    await sheets.spreadsheets.values.update({ spreadsheetId: SHEET_ID, range: q(SHEET.SETTINGS) + '!B' + (i + 1), valueInputOption: 'RAW', requestBody: { values: [[value]] } });
+  } else {
+    await appendRowsA(SHEET.SETTINGS, [[key, value]]);
+  }
+  cache = null;
+}
+
+module.exports = { setSetting, updateMembers, renameProspect, repairShiftedRows, SHEET, rawReportTail, loadAll, appendReport, appendAttendance, cancelReport, markSent, invalidate };

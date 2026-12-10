@@ -16,7 +16,7 @@ GitHub `main` 에 push 하면 Railway 가 자동으로 다시 배포합니다.
 | 언제 | 내용 | 설정 항목 |
 |---|---|---|
 | 평일 09:00 | 오늘 보고 폼 링크 | `MORNING_TIME` |
-| 평일 21:00, 22:30 | 미제출자 명단 (전원 제출 시 생략) | `REMIND_TIMES` |
+| 보고일 21:00, 22:00 | 미제출자 명단 (전원 제출 시 생략) | `REMIND_TIMES` |
 | 평일 23:00 | 마감 결과: 미제출 · 미달성(단계별 건수) · TOP3 · 대시보드 링크 | `DEADLINE` |
 | 일 09:00 | 주간보고 (지난 월~토) | `WEEKLY_DAY`, `WEEKLY_TIME` |
 | 월·수·금 09:20 | 조장님께 출결 체크 링크 (지각 기준 09:30) | `ATTEND_DAYS`, `ATTEND_LINK_TIME`, `ATTEND_TIME` |
