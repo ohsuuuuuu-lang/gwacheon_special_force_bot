@@ -26,8 +26,12 @@ function esc_(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
+function dashBase_(ctx) {
+  const s = ctx.settings;
+  return s.DASHBOARD_URL || (s.FORM_URL ? s.FORM_URL.replace(/\/?$/, '/') + 'dashboard' : '');
+}
 function dashLink_(ctx, params) {
-  const base = ctx.settings.DASHBOARD_URL;
+  const base = dashBase_(ctx);
   if (!base) return '';
   const q = Object.keys(params).map(k => k + '=' + encodeURIComponent(params[k])).join('&');
   return base + (base.indexOf('?') >= 0 ? '&' : '?') + q;
@@ -45,7 +49,7 @@ function byGroupLines_(ctx, list, fmt) {
 
 function msgMorning_(ctx, date) {
   const s = ctx.settings;
-  const dash = s.DASHBOARD_URL || (s.FORM_URL ? s.FORM_URL.replace(/\/?$/, '/') + 'dashboard' : '');
+  const dash = dashBase_(ctx);
   return [
     '🟥🟥🟥🟥🟥🟥🟥🟥',
     '📢 <b>[전체 대원] ' + labelDate_(date) + ' 활동보고</b>',
@@ -71,7 +75,8 @@ function msgRemind_(ctx, date) {
     '아직 보고하지 않은 분 (' + home.notSubmitted.length + '명)',
     byGroupLines_(ctx, home.notSubmitted),
     '',
-    ctx.settings.FORM_URL ? '👉 ' + ctx.settings.FORM_URL : '',
+    ctx.settings.FORM_URL ? '✍️ 활동보고 하기: ' + ctx.settings.FORM_URL : '',
+    dashBase_(ctx) ? '📊 활동결과 대시보드: ' + dashBase_(ctx) : '',
   ].join('\n').trim();
 }
 
@@ -102,7 +107,7 @@ function msgDeadline_(ctx, date) {
     lines.push('');
   }
   const link = dashLink_(ctx, { date: date });
-  if (link) lines.push('📊 대시보드: ' + link);
+  if (link) lines.push('📊 활동결과 대시보드: ' + link);
   return lines.join('\n').trim();
 }
 
