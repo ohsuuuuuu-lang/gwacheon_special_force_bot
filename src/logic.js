@@ -45,6 +45,7 @@ function byGroupLines_(ctx, list, fmt) {
 
 function msgMorning_(ctx, date) {
   const s = ctx.settings;
+  const dash = s.DASHBOARD_URL || (s.FORM_URL ? s.FORM_URL.replace(/\/?$/, '/') + 'dashboard' : '');
   return [
     '🟥🟥🟥🟥🟥🟥🟥🟥',
     '📢 <b>[전체 대원] ' + labelDate_(date) + ' 활동보고</b>',
@@ -53,6 +54,7 @@ function msgMorning_(ctx, date) {
     '오늘 활동은 아래 링크로 보고해주세요.',
     '⏰ 마감: <b>' + ctx.deadline + '</b>',
     s.FORM_URL ? '👉 ' + s.FORM_URL : '',
+    dash ? '\n📊 활동결과 대시보드: ' + dash : '',
   ].join('\n').trim();
 }
 
