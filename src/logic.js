@@ -621,8 +621,9 @@ function msgAttendLink_(ctx, date) {
     '조장님들, 출석 기준 <b>' + ctx.attendTime + '</b> 입니다.',
     '조원 출결(출석·지각·결석)을 <b>' + ctx.attendCheckBy + '</b>까지 체크해 주세요.',
     '결석은 사유를 꼭 적어 주세요 🙏',
-    url ? '\n👉 ' + url : '',
-  ].join('\n');
+    url ? '\n✅ 출결 체크하기: ' + url : '',
+    url ? '📊 출결 대시보드: ' + url.replace(/\/?$/, '/') + 'dashboard' : '',
+  ].join('\n').trim();
 }
 
 /** 09:50 출결 독촉: 아직 다 체크하지 않은 조만 (모두 끝났으면 보내지 않음) */
