@@ -467,6 +467,20 @@ if (process.env.SCHEDULER !== 'off') {
   console.log('⏰ 텔레그램 자동 발송 스케줄러 시작 (1분 간격)');
 }
 
+/** 12/10 조 재편성 (4개 조 + 대장). 한 번만 실행 */
+async function regroup1210() {
+  const KEY = 'regroup_2026_12_10';
+  const data = await sheets.loadAll({ fresh: true });
+  if (data.sent.has(KEY)) return;
+  const G = { '대장': ['서은주'], '1조': ['이순영', '공명승', '정효리', '최순주', '홍연우'], '2조': ['황윤희', '김경화', '박선하', '홍미연', '양섬김'],
+    '3조': ['최서인', '김동진', '조혜리', '강성은'], '4조': ['노재선', '도은정', '정경아', '황민서'] };
+  const map = {};
+  Object.keys(G).forEach(g => G[g].forEach(n => { map[n] = g; }));
+  const n = await sheets.updateMembers(map, ['이진주', '서수민']);
+  await sheets.markSent(KEY, new Date().toISOString());
+  console.log('👥 조 재편성: 명단 ' + n + '칸 변경');
+}
+
 /** 단톡방 이전 출결 기록(data/attend_history.tsv)을 출결 탭에 한 번만 넣습니다.
  *  이미 같은 날짜·이름 기록이 있으면 건너뜀(봇으로 체크한 기록 우선). */
 async function importAttendHistory() {
@@ -493,6 +507,7 @@ app.listen(PORT, () => {
         if (n) console.log('🛠️ ' + tab + ' 탭: 열이 밀린 줄 ' + n + '개를 A열부터 바로잡음');
       }
     } catch (e) { console.log('🛠️ 시작 점검 실패', e.message); }
+    try { await regroup1210(); } catch (e) { console.log('👥 조 재편성 실패', e.message); }
     try { await importAttendHistory(); } catch (e) { console.log('📥 이전 출결 가져오기 실패', e.message); }
   }, 3000);
 });

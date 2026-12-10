@@ -258,4 +258,20 @@ async function renameProspect(id, from, to) {
   return null;
 }
 
-module.exports = { renameProspect, repairShiftedRows, SHEET, rawReportTail, loadAll, appendReport, appendAttendance, cancelReport, markSent, invalidate };
+/** 명단 탭 조 일괄 변경. groups: {이름: 조}, off: [명단에서 뺄 이름(C열 FALSE)]. 바뀐 줄 수를 돌려줌 */
+async function updateMembers(groups, off) {
+  const sheets = await client();
+  const res = await sheets.spreadsheets.values.get({ spreadsheetId: SHEET_ID, range: q(SHEET.MEMBERS) + '!A:C' });
+  const rows = res.data.values || [];
+  const data = [];
+  for (let i = 1; i < rows.length; i++) {
+    const name = str(rows[i][0]);
+    if (groups[name] && str(rows[i][1]) !== groups[name]) data.push({ range: q(SHEET.MEMBERS) + '!B' + (i + 1), values: [[groups[name]]] });
+    if (off.indexOf(name) >= 0 && str(rows[i][2]).toUpperCase() !== 'FALSE') data.push({ range: q(SHEET.MEMBERS) + '!C' + (i + 1), values: [['FALSE']] });
+  }
+  if (data.length) await sheets.spreadsheets.values.batchUpdate({ spreadsheetId: SHEET_ID, requestBody: { valueInputOption: 'RAW', data } });
+  cache = null;
+  return data.length;
+}
+
+module.exports = { updateMembers, renameProspect, repairShiftedRows, SHEET, rawReportTail, loadAll, appendReport, appendAttendance, cancelReport, markSent, invalidate };
