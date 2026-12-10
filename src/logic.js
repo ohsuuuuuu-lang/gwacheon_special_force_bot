@@ -157,6 +157,8 @@ function msgWeekly_(ctx, date) {
 }
 
 
+const LEADER_GROUP = '대장'; // 조별 순위·조별 점수에서 제외 (개인 명단에는 포함)
+
 function buildCtx_(data) {
   const s = data.settings;
   const stageScore = new Map(data.stages.map(x => [x.name, x.score]));
@@ -324,7 +326,7 @@ function computeHome_(ctx, date) {
       .slice(0, 3)
       .map(r => ({ name: r.name, group: r.group, score: r.score, count: r.count, counts: dailyCounts_(ctx, r.counts) })),
     groupRank: Object.keys(groupScore)
-      .filter(g => g !== '미분류' || groupScore[g] > 0)
+      .filter(g => g !== LEADER_GROUP && (g !== '미분류' || groupScore[g] > 0))
       .map(g => ({ name: g, score: groupScore[g], max: ctx.members.filter(m => m.group === g).length * ctx.targetOn(date) }))
       .sort((a, b) => b.score - a.score),
     notSubmitted: workday ? memberDay.filter(x => !x.submitted) : [],
@@ -373,7 +375,7 @@ function computeMonth_(ctx, date) {
   return {
     month: Number(date.slice(5, 7)),
     stages: stages,
-    groupRows: groupRows.filter(g => g.name !== '미분류' || g.total > 0),
+    groupRows: groupRows.filter(g => g.name !== LEADER_GROUP && (g.name !== '미분류' || g.total > 0)),
     personRows: Object.keys(people).map(k => people[k])
       .sort((a, b) => b.total - a.total || ctx.groups.indexOf(a.group) - ctx.groups.indexOf(b.group) || sortKo_(a, b)),
   };
@@ -422,7 +424,7 @@ function aggregate_(ctx, reports, dates) {
   });
 
   const groupRows = Object.keys(groupAgg)
-    .filter(g => g !== '미분류' || groupAgg[g].reports > 0)
+    .filter(g => g !== LEADER_GROUP && (g !== '미분류' || groupAgg[g].reports > 0))
     .map(g => Object.assign({ name: g }, groupAgg[g]));
 
   return { stages: stages, groupRows: groupRows, personRows: personRows };
