@@ -515,6 +515,16 @@ app.listen(PORT, () => {
         console.log('⚙️ REMIND_TIMES → 21:00, 22:00');
       }
     } catch (e) { console.log('⚙️ 설정 변경 실패', e.message); }
+    try { // 12/11 요청: 서은주·김동진·최서인 12월 수신서작성 보고 취소 (한 번만)
+      const d = await sheets.loadAll({ fresh: true });
+      if (!d.sent.has('cancel_susin_1211')) {
+        const who = ['서은주', '김동진', '최서인'];
+        const xs = d.reports.filter(r => r.stage === '수신서작성' && who.indexOf(r.name) >= 0 && r.date.slice(0, 7) === '2026-12' && r.id);
+        for (const r of xs) await sheets.cancelReport(r.id, '수신서작성 정리(12/11)');
+        await sheets.markSent('cancel_susin_1211', new Date().toISOString());
+        console.log('🧹 수신서작성 취소: ' + xs.map(r => r.name + ' ' + r.date).join(', '));
+      }
+    } catch (e) { console.log('🧹 수신서작성 취소 실패', e.message); }
     try { await regroup1210(); } catch (e) { console.log('👥 조 재편성 실패', e.message); }
     try {
       const d = await sheets.loadAll({ fresh: true });
