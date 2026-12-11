@@ -288,4 +288,22 @@ async function setSetting(key, value) {
   cache = null;
 }
 
-module.exports = { setSetting, updateMembers, renameProspect, repairShiftedRows, SHEET, rawReportTail, loadAll, appendReport, appendAttendance, cancelReport, markSent, invalidate };
+/** 이름·단계·월이 맞는 보고 줄을 모두 취소 (N칸 기록). 취소한 줄 [{row,name,date}] */
+async function cancelReportsWhere(names, stage, month, mark) {
+  const sheets = await client();
+  const res = await sheets.spreadsheets.values.get({ spreadsheetId: SHEET_ID, range: q(SHEET.REPORTS) + '!A:N' });
+  const rows = res.data.values || [];
+  const data = [], out = [];
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i];
+    const date = normDate_(r[1]) || normDate_(r[0]) || '';
+    if (names.indexOf(str(r[2])) < 0 || str(r[7]) !== stage || date.slice(0, 7) !== month || str(r[13])) continue;
+    data.push({ range: q(SHEET.REPORTS) + '!N' + (i + 1), values: [[mark]] });
+    out.push({ row: i + 1, name: str(r[2]), date });
+  }
+  if (data.length) await sheets.spreadsheets.values.batchUpdate({ spreadsheetId: SHEET_ID, requestBody: { valueInputOption: 'RAW', data } });
+  cache = null;
+  return out;
+}
+
+module.exports = { cancelReportsWhere, setSetting, updateMembers, renameProspect, repairShiftedRows, SHEET, rawReportTail, loadAll, appendReport, appendAttendance, cancelReport, markSent, invalidate };

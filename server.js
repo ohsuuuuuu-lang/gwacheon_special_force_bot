@@ -525,6 +525,14 @@ app.listen(PORT, () => {
         console.log('🧹 수신서작성 취소: ' + xs.map(r => r.name + ' ' + r.date).join(', '));
       }
     } catch (e) { console.log('🧹 수신서작성 취소 실패', e.message); }
+    try { // 남은 수신서작성(ID 없는 줄) 취소
+      const d = await sheets.loadAll({ fresh: true });
+      if (!d.sent.has('cancel_susin_1211b')) {
+        const xs = await sheets.cancelReportsWhere(['서은주', '김동진', '최서인'], '수신서작성', '2026-12', '수신서작성 정리(12/11)');
+        await sheets.markSent('cancel_susin_1211b', new Date().toISOString());
+        console.log('🧹 수신서작성 추가 취소: ' + xs.map(x => x.name + ' ' + x.date + ' (' + x.row + '행)').join(', '));
+      }
+    } catch (e) { console.log('🧹 수신서작성 추가 취소 실패', e.message); }
     try { await regroup1210(); } catch (e) { console.log('👥 조 재편성 실패', e.message); }
     try {
       const d = await sheets.loadAll({ fresh: true });
