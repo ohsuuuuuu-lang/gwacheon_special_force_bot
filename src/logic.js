@@ -226,7 +226,9 @@ function buildCtx_(data) {
     groups: groups,
     stages: data.stages,
     dailyStages: data.stages.filter(x => !x.monthly).map(x => x.name),
-    monthlyStages: data.stages.filter(x => x.monthly).map(x => x.name),
+    // 결과(대시보드·내 현황·결산 메시지)에서 숨길 월목표 단계: 설정 HIDE_RESULT_STAGES (기본 수신서작성)
+    monthlyStages: data.stages.filter(x => x.monthly).map(x => x.name)
+      .filter(n => splitList_(s.HIDE_RESULT_STAGES == null ? '수신서작성' : s.HIDE_RESULT_STAGES).indexOf(n) < 0),
     holidays: new Set(BUILTIN_HOLIDAYS.concat(data.holidays || [])),
     reports: reports,
     attend: data.attend || [],
