@@ -112,7 +112,7 @@
           return '<button type="button" data-n="' + esc(x.name) + '" data-s="' + s + '" class="' + (e.status === s ? 'on' : '') + '">' + s + '</button>';
         }).join('') + '</div></div>' +
         (e.status === '결석' ? '<div class="reason"><input data-r="' + esc(x.name) + '" placeholder="결석 사유 (필수)" value="' + esc(e.reason) + '" maxlength="200">' +
-          '<div class="absent-note">📞 결석시 신학총무님에게 개별보고 부탁드립니다</div></div>' : '') +
+          '<div class="absent-note">📞 결석시 특전대장님에게 개별보고 부탁드립니다</div></div>' : '') +
         '</div>';
     }).join('');
     $('err').textContent = '';
