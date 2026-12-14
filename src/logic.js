@@ -793,7 +793,7 @@ function msgMonthly_(ctx, month) { // month = 'yyyy-MM' (결산할 달)
 
   lines.push('', '모두 수고 많으셨습니다 🙏');
   const link = dashLink_(ctx, { date: dates[dates.length - 1] || from, tab: 'cum' });
-  if (link) lines.push('📊 ' + link);
+  if (link) lines.push('', '📊 누적현황: ' + link);
   return lines.join('\n');
 }
 
