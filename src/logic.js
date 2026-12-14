@@ -51,7 +51,7 @@ function msgMorning_(ctx, date) {
   const s = ctx.settings;
   const dash = dashBase_(ctx);
   return [
-    '🔴 <b>[전체 대원] ' + labelDate_(date) + ' 활동보고</b>',
+    '📢 <b>[전체 대원] ' + labelDate_(date) + ' 활동보고</b>',
     '',
     '오늘 활동은 아래 링크로 보고해주세요.',
     '⏰ 마감: <b>' + ctx.deadline + '</b>',
@@ -66,7 +66,7 @@ function msgRemind_(ctx, date) {
   const left = minutes_(ctx.deadline) - minutes_(ctx.now.hm);
   const leftTxt = left >= 60 ? Math.floor(left / 60) + '시간' + (left % 60 ? ' ' + (left % 60) + '분' : '') : left + '분';
   return [
-    '🔴 <b>[전체 대원] 보고 마감 ' + (left > 0 ? leftTxt + ' 전' : '임박') + '</b> (' + labelDate_(date) + ', 마감 ' + ctx.deadline + ')',
+    '⏰ <b>[전체 대원] 보고 마감 ' + (left > 0 ? leftTxt + ' 전' : '임박') + '</b> (' + labelDate_(date) + ', 마감 ' + ctx.deadline + ')',
     '',
     '아직 보고하지 않은 분 (' + home.notSubmitted.length + '명)',
     byGroupLines_(ctx, home.notSubmitted),
@@ -81,7 +81,7 @@ function msgDeadline_(ctx, date) {
   const total = ctx.members.length;
   const submitted = total - h.notSubmitted.length;
   const lines = [
-    '🔴 <b>' + labelDate_(date) + ' 보고 마감 결과</b>',
+    '🔔 <b>' + labelDate_(date) + ' 보고 마감 결과</b>',
     '',
     '제출 ' + submitted + '/' + total + '명 · 총 ' + h.stats.total + '점 · 달성 ' + h.stats.achievers + '명',
     '',
@@ -115,7 +115,7 @@ function weeklyTarget_(today) {
 function msgWeekly_(ctx, date) {
   const w = computeWeek_(ctx, date);
   const lines = [
-    '🟣 <b>주간보고</b> ' + labelDate_(w.days[0].date) + ' ~ ' + labelDate_(w.days[w.days.length - 1].date),
+    '📊 <b>주간보고</b> ' + labelDate_(w.days[0].date) + ' ~ ' + labelDate_(w.days[w.days.length - 1].date),
     '',
     '<b>[조별]</b>',
   ];
@@ -607,7 +607,7 @@ function computeAttendMonth_(ctx, date) {
 function msgAttendLink_(ctx, date) {
   const url = ctx.settings.ATTEND_URL || '';
   return [
-    '🟢 <b>[조장님] ' + labelDate_(date) + ' 출결 체크</b>',
+    '📋 <b>[조장님] ' + labelDate_(date) + ' 출결 체크</b>',
     '',
     '조장님들, 출석 기준 <b>' + ctx.attendTime + '</b> 입니다.',
     '조원 출결(출석·지각·결석)을 <b>' + ctx.attendCheckBy + '</b>까지 체크해 주세요.',
@@ -631,7 +631,7 @@ function msgAttendNudge_(ctx, date) {
 function msgAttendClose_(ctx, date, interim) { // interim: 09:30 중간 결과
   const a = computeAttend_(ctx, date);
   const c = a.counts;
-  const lines = ['🟢 <b>' + labelDate_(date) + (interim ? ' 출결 중간 결과' : ' 출결 결과') + '</b>', '',
+  const lines = ['📋 <b>' + labelDate_(date) + (interim ? ' 출결 중간 결과' : ' 출결 결과') + '</b>', '',
     '출석 ' + c.출석 + ' · 지각 ' + c.지각 + ' · 결석 ' + c.결석 + (c.미체크 ? ' · 미체크 ' + c.미체크 : '')];
   if (a.late.length) lines.push('', '⏰ 지각: ' + a.late.map(x => esc_(x.name)).join(', '));
   if (a.absent.length) lines.push('', '🙅 결석: ' + a.absent.map(x => esc_(x.name)).join(', '));
@@ -758,7 +758,7 @@ function msgMonthly_(ctx, month) { // month = 'yyyy-MM' (결산할 달)
   for (let d = from; d.slice(0, 7) === month; d = addDays_(d, 1)) if (isWorkday_(d, ctx.holidays) && d >= ctx.startDate && d <= ctx.now.date) dates.push(d);
   const agg = aggregate_(ctx, ctx.reports.filter(r => r.date >= from && r.date <= to), dates);
   const people = agg.personRows.filter(p => p.member);
-  const lines = ['🟣 <b>' + mm + '월 결산</b> (보고일 ' + dates.length + '일)', ''];
+  const lines = ['📊 <b>' + mm + '월 결산</b> (보고일 ' + dates.length + '일)', ''];
 
   lines.push('<b>[조별 점수]</b>');
   agg.groupRows.slice().sort((a, b) => b.score - a.score).forEach((g, i) => lines.push((i + 1) + '위 ' + esc_(g.name) + ' ' + g.score + '점'));
