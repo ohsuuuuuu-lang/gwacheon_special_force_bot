@@ -56,7 +56,7 @@ function msgMorning_(ctx, date) {
     '오늘 활동은 아래 링크로 보고해주세요.',
     '⏰ 마감: <b>' + ctx.deadline + '</b>',
     s.FORM_URL ? '\n✍️ 활동보고 하기: ' + s.FORM_URL : '',
-    dash ? '📊 활동결과 대시보드: ' + dash : '',
+    dash ? '\n📊 활동결과 대시보드: ' + dash : '',
   ].join('\n').trim();
 }
 
@@ -72,7 +72,7 @@ function msgRemind_(ctx, date) {
     byGroupLines_(ctx, home.notSubmitted),
     '',
     ctx.settings.FORM_URL ? '✍️ 활동보고 하기: ' + ctx.settings.FORM_URL : '',
-    dashBase_(ctx) ? '📊 활동결과 대시보드: ' + dashBase_(ctx) : '',
+    dashBase_(ctx) ? '\n📊 활동결과 대시보드: ' + dashBase_(ctx) : '',
   ].join('\n').trim();
 }
 
