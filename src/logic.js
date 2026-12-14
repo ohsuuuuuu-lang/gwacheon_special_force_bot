@@ -613,7 +613,7 @@ function msgAttendLink_(ctx, date) {
     '조원 출결(출석·지각·결석)을 <b>' + ctx.attendCheckBy + '</b>까지 체크해 주세요.',
     '결석은 사유를 꼭 적어 주세요 🙏',
     url ? '\n✅ 출결 체크하기: ' + url : '',
-    url ? '📊 출결 대시보드: ' + url.replace(/\/?$/, '/') + 'dashboard' : '',
+    url ? '\n📊 출결 대시보드: ' + url.replace(/\/?$/, '/') + 'dashboard' : '',
   ].join('\n').trim();
 }
 
