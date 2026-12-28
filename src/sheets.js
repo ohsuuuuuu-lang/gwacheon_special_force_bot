@@ -306,4 +306,31 @@ async function cancelReportsWhere(names, stage, month, mark) {
   return out;
 }
 
-module.exports = { cancelReportsWhere, setSetting, updateMembers, renameProspect, repairShiftedRows, SHEET, rawReportTail, loadAll, appendReport, appendAttendance, cancelReport, markSent, invalidate };
+/**
+ * 같은 날 같은 사람·같은 단계 보고가 2건 이상이면 마지막 1건만 취소 (N열 표시).
+ * 섭외자 이름이 다르면 진짜 다른 보고일 수 있으니 건드리지 않고 skipped 로 돌려준다.
+ */
+async function cancelDuplicateReports(targets, mark) {
+  const sheets = await client();
+  const res = await sheets.spreadsheets.values.get({ spreadsheetId: SHEET_ID, range: q(SHEET.REPORTS) + '!A:N' });
+  const rows = res.data.values || [];
+  const data = [], done = [], skipped = [];
+  targets.forEach(t => {
+    const hit = [];
+    for (let i = 1; i < rows.length; i++) {
+      const r = rows[i];
+      const date = normDate_(r[1]) || normDate_(r[0]) || '';
+      if (str(r[2]) === t.name && str(r[7]) === t.stage && date === t.date && !str(r[13])) hit.push({ row: i + 1, prospect: str(r[4]) });
+    }
+    if (hit.length < 2) { skipped.push(Object.assign({ why: hit.length + '건' }, t)); return; }
+    const last = hit[hit.length - 1];
+    if (hit.some(h => h.prospect !== last.prospect)) { skipped.push(Object.assign({ why: '섭외자 다름: ' + hit.map(h => h.prospect).join('/') }, t)); return; }
+    data.push({ range: q(SHEET.REPORTS) + '!N' + last.row, values: [[mark]] });
+    done.push(Object.assign({ row: last.row, prospect: last.prospect }, t));
+  });
+  if (data.length) await sheets.spreadsheets.values.batchUpdate({ spreadsheetId: SHEET_ID, requestBody: { valueInputOption: 'RAW', data } });
+  cache = null;
+  return { done, skipped };
+}
+
+module.exports = { cancelDuplicateReports, cancelReportsWhere, setSetting, updateMembers, renameProspect, repairShiftedRows, SHEET, rawReportTail, loadAll, appendReport, appendAttendance, cancelReport, markSent, invalidate };

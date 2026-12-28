@@ -529,6 +529,19 @@ app.listen(PORT, () => {
         console.log('🧹 수신서작성 추가 취소: ' + xs.map(x => x.name + ' ' + x.date + ' (' + x.row + '행)').join(', '));
       }
     } catch (e) { console.log('🧹 수신서작성 추가 취소 실패', e.message); }
+    try {
+      const d0 = await sheets.loadAll({ fresh: true });
+      if (!d0.sent.has('dedupe_sinka_1228')) {
+        const x = await sheets.cancelDuplicateReports([
+          { name: '홍연우', date: '2026-12-09', stage: '신카접수' },
+          { name: '서은주', date: '2026-12-10', stage: '신카접수' },
+          { name: '황민서', date: '2026-12-11', stage: '신카접수' },
+        ], '중복 신카접수 정리(12/28)');
+        await sheets.markSent('dedupe_sinka_1228', new Date().toISOString());
+        console.log('🧹 중복 신카접수 취소: ' + (x.done.map(r => r.name + ' ' + r.date + ' ' + r.prospect + ' (' + r.row + '행)').join(', ') || '없음') +
+          (x.skipped.length ? ' / 건너뜀: ' + x.skipped.map(r => r.name + ' ' + r.date + ' ' + r.why).join(', ') : ''));
+      }
+    } catch (e) { console.log('🧹 중복 신카접수 취소 실패', e.message); }
     try { await regroup1210(); } catch (e) { console.log('👥 조 재편성 실패', e.message); }
     try {
       const d = await sheets.loadAll({ fresh: true });
