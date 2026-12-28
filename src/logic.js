@@ -359,11 +359,11 @@ function countsText_(ctx, counts) {
 
 /**
  * 월목표 기간. 개강등록일 기준으로 끊는다.
- * 설정 GOAL_CUTOFFS = 각 기간의 마지막 날(개강등록일) 목록 (기본: 12/18, 1/4, 2/12, 3/17, 4/14, 5/17, 6/16).
- * 마지막 날의 달이 그 기간의 이름이 된다 (12/19~1/4 → 1월, 1/5~2/12 → 2월).
+ * 설정 GOAL_CUTOFFS = 각 기간의 마지막 날(개강등록일) 목록 (기본: 11/30, 1/4, 2/12, 3/17, 4/14, 5/17, 6/16).
+ * 마지막 날의 달이 그 기간의 이름이 된다 (12/1~1/4 → 1월, 1/5~2/12 → 2월).
  * 목록 앞쪽 날짜는 달력 그대로, 마지막 날 이후는 다음 달 이름으로 계속 센다.
  */
-const GOAL_CUTOFFS_DEFAULT = '2026-12-18, 2027-01-04, 2027-02-12, 2027-03-17, 2027-04-14, 2027-05-17, 2027-06-16';
+const GOAL_CUTOFFS_DEFAULT = '2026-11-30, 2027-01-04, 2027-02-12, 2027-03-17, 2027-04-14, 2027-05-17, 2027-06-16';
 function goalPeriod_(ctx, date) {
   const raw = (ctx && ctx.settings && ctx.settings.GOAL_CUTOFFS) || GOAL_CUTOFFS_DEFAULT;
   const cuts = splitList_(raw).map(normDate_).filter(Boolean).sort();

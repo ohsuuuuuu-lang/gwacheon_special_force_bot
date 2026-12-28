@@ -536,8 +536,6 @@ app.listen(PORT, () => {
       d.members.forEach(m => { (by[m.group] = by[m.group] || []).push(m.name); });
       console.log('🎨 테마: ' + seasonOf(d.settings) + ' (SEASON=' + (d.settings.SEASON || '없음') + ')');
       console.log('👥 현재 명단: ' + Object.keys(by).sort().map(g => g + '(' + by[g].length + ') ' + by[g].join(',')).join(' / '));
-      const ms = d.stages.filter(x => x.monthly).map(x => x.name);
-      console.log('🎯 12월~ 월목표 보고: ' + (d.reports.filter(r => r.date >= '2026-12-01' && ms.indexOf(r.stage) >= 0).map(r => r.date.slice(5) + ' ' + r.name + ' ' + r.stage).join(', ') || '없음'));
     } catch (e) { /* 진단용 */ }
     try { await importAttendHistory(); } catch (e) { console.log('📥 이전 출결 가져오기 실패', e.message); }
   }, 3000);
