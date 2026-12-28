@@ -711,8 +711,8 @@ body.sd .card h2{color:#3B1F14!important}
     var p = m.personRows.map(function (x) {
       return '<tr><td class="name">' + esc(x.name) + '</td><td>' + esc(x.group) + '</td>' + m.stages.map(function (s) { return '<td>' + (x.counts[s] || '<span class="muted">0</span>') + '</td>'; }).join('') + '</tr>';
     });
-    return card('📜 ' + m.month + '월 월목표 결과 (조별)', table(['조'].concat(m.stages.map(esc), ['합계']), g), m.range + ' · 마감', 'gold') +
-      card('📜 ' + m.month + '월 월목표 결과 (개인별)', table(['활동자', '조'].concat(m.stages.map(esc)), p, '실적이 없습니다'), m.range + ' · 마감', 'gold');
+    return card('📜 ' + m.month + '월 월목표 결과 (개인별)', table(['활동자', '조'].concat(m.stages.map(esc)), p, '실적이 없습니다'), m.range + ' · 마감', 'gold') +
+      card('📜 ' + m.month + '월 월목표 결과 (조별)', table(['조'].concat(m.stages.map(esc), ['합계']), g), m.range + ' · 마감', 'gold');
   }
 
   function aggTables(a, title, range, personExtraHeads, personExtra) {
