@@ -848,7 +848,8 @@ function computeDashboard_(ctx, date) {
     monthPrev: (function () {
       const cur = goalPeriod_(ctx, date);
       const prev = goalPeriod_(ctx, addDays_(cur.from, -1));
-      return prev.custom ? computeMonth_(ctx, prev.from) : null;
+      if (prev.custom) return computeMonth_(ctx, prev.from);
+      return cur.custom ? Object.assign(computeMonth_(ctx, date), { ongoing: true }) : null; // 첫 기간은 진행 중에도 보여줌
     })(),
     week: computeWeek_(ctx, date),
     cum: computeCumulative_(ctx),
