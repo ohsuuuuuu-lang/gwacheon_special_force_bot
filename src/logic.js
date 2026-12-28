@@ -857,6 +857,14 @@ function isWorkday_(s, holidays) { const w = dow_(s); return (w >= 1 && w <= 5 |
 function labelDate_(s) { const d = s2d_(s); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate() + '(' + WEEKDAYS[d.getUTCDay()] + ')'; }
 
 /** 월목표 단계(신카접수·수신서작성·센터등록 등) 제출 즉시 축하 메시지 */
+/** 계절 테마: SEASON 설정(xmas|newyear) 또는 auto → 12/1~12/25 크리스마스, 그 외 새해 */
+function seasonOf_(settings, date) {
+  const v = String((settings && settings.SEASON) || 'auto').trim().toLowerCase();
+  if (v === 'xmas' || v === 'newyear') return v;
+  const md = String(date || '').slice(5);
+  return md >= '12-01' && md <= '12-25' ? 'xmas' : 'newyear';
+}
+
 function msgCelebrate_(ctx, r) {
   const icon = /수신서/.test(r.stage) ? '📜' : /센터/.test(r.stage) ? '⛪' : /신카/.test(r.stage) ? '💌' : '🌟';
   const month = r.date.slice(0, 7);
@@ -865,7 +873,7 @@ function msgCelebrate_(ctx, r) {
   const teamCount = pool.filter(x => x.stage === r.stage && x.date.slice(0, 7) === month).length;
   const mineCount = pool.filter(x => x.stage === r.stage && x.name === r.name && x.date.slice(0, 7) === month).length;
   const lines = [
-    '🎉🎄 <b>축하합니다!</b> 🎄🎉',
+    seasonOf_(ctx.settings, r.date) === 'xmas' ? '🎉🎄 <b>축하합니다!</b> 🎄🎉' : '🎉🎍 <b>축하합니다!</b> 🎍🎉',
     '',
     icon + ' ' + esc_(r.group) + ' <b>' + esc_(r.name) + '</b>님 <b>' + esc_(r.stage) + '</b> 완료!',
     '',
@@ -876,6 +884,7 @@ function msgCelebrate_(ctx, r) {
 }
 
 module.exports = {
+  seasonOf_,
   NO_ACTIVITY,
   findDuplicate_,
   TZ, WEEKDAYS, fmtKST,

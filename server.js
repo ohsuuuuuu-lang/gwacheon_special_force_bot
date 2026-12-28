@@ -36,12 +36,8 @@ const PUBLIC_URL = (process.env.PUBLIC_URL ||
 const ADMIN_KEY = process.env.ADMIN_KEY || '';
 const THEMES = { '1': 'cream', '2': 'night', '3': 'plaid' };
 // 출결 대시보드 분위기 (설정 탭 ATTEND_THEME, 비우면 1)
-/** 계절 테마: 설정 탭 SEASON (xmas | newyear | auto, 기본 auto → 1월은 새해, 그 외는 크리스마스) */
-function seasonOf(settings) {
-  const v = String((settings && settings.SEASON) || 'auto').trim().toLowerCase();
-  if (v === 'xmas' || v === 'newyear') return v;
-  return L.fmtKST(new Date(), 'date').slice(5, 7) === '01' ? 'newyear' : 'xmas';
-}
+/** 계절 테마: 설정 탭 SEASON (xmas | newyear | auto, 기본 auto → 12/1~12/25 크리스마스, 그 외는 새해) */
+function seasonOf(settings) { return L.seasonOf_(settings, L.fmtKST(new Date(), 'date')); }
 const ATT_THEMES = { '1': 'xmas att-gplaid', '2': 'xmas att-evergreen', '3': 'ice', '4': 'forest', '5': 'clean' };
 
 /* ---------- 공통 ---------- */
@@ -538,6 +534,7 @@ app.listen(PORT, () => {
       const d = await sheets.loadAll({ fresh: true });
       const by = {};
       d.members.forEach(m => { (by[m.group] = by[m.group] || []).push(m.name); });
+      console.log('🎨 테마: ' + seasonOf(d.settings) + ' (SEASON=' + (d.settings.SEASON || '없음') + ')');
       console.log('👥 현재 명단: ' + Object.keys(by).sort().map(g => g + '(' + by[g].length + ') ' + by[g].join(',')).join(' / '));
     } catch (e) { /* 진단용 */ }
     try { await importAttendHistory(); } catch (e) { console.log('📥 이전 출결 가져오기 실패', e.message); }
