@@ -542,6 +542,14 @@ app.listen(PORT, () => {
           (x.skipped.length ? ' / 건너뜀: ' + x.skipped.map(r => r.name + ' ' + r.date + ' ' + r.why).join(', ') : ''));
       }
     } catch (e) { console.log('🧹 중복 신카접수 취소 실패', e.message); }
+    try {
+      const d1 = await sheets.loadAll({ fresh: true });
+      if (!d1.sent.has('cancel_center_choi_1228')) {
+        const xs = await sheets.cancelReportsWhere(['최서인'], '센터등록', '2026-12', '센터등록 정리(12/28)');
+        await sheets.markSent('cancel_center_choi_1228', new Date().toISOString());
+        console.log('🧹 최서인 센터등록 취소: ' + (xs.map(x => x.name + ' ' + x.date + ' (' + x.row + '행)').join(', ') || '없음'));
+      }
+    } catch (e) { console.log('🧹 최서인 센터등록 취소 실패', e.message); }
     try { await regroup1210(); } catch (e) { console.log('👥 조 재편성 실패', e.message); }
     try {
       const d = await sheets.loadAll({ fresh: true });
