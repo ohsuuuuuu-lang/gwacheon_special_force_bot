@@ -357,10 +357,43 @@ function countsText_(ctx, counts) {
   return ctx.dailyStages.filter(st => counts && counts[st] > 0).map(st => st + ' ' + counts[st] + '건').join(' · ');
 }
 
-/** 이번 달 월목표 현황 (신카접수·수신서작성·센터등록 등) */
-function computeMonth_(ctx, date) {
-  const from = date.slice(0, 8) + '01';
-  const to = date.slice(0, 8) + '31';
+/**
+ * 월목표 기간. 개강등록일 기준으로 끊는다.
+ * 설정 GOAL_CUTOFFS = 각 기간의 마지막 날 목록 (기본: 12/18, 1/4, 2/12).
+ * 마지막 날의 달이 그 기간의 이름이 된다 (12/19~1/4 → 1월, 1/5~2/12 → 2월).
+ * 목록 앞쪽 날짜는 달력 그대로, 마지막 날 이후는 다음 달 이름으로 계속 센다.
+ */
+const GOAL_CUTOFFS_DEFAULT = '2026-12-18, 2027-01-04, 2027-02-12';
+function goalPeriod_(ctx, date) {
+  const raw = (ctx && ctx.settings && ctx.settings.GOAL_CUTOFFS) || GOAL_CUTOFFS_DEFAULT;
+  const cuts = splitList_(raw).map(normDate_).filter(Boolean).sort();
+  const mon = d => Number(d.slice(5, 7));
+  const md = d => mon(d) + '/' + Number(d.slice(8, 10));
+  const calendar = () => {
+    const from = date.slice(0, 8) + '01';
+    let to = from; while (addDays_(to, 1).slice(0, 7) === from.slice(0, 7)) to = addDays_(to, 1);
+    return { from: from, to: to, month: mon(date), custom: false, range: md(from) + '~' + md(to) };
+  };
+  if (!cuts.length) return calendar();
+  const i = cuts.findIndex(c => c >= date);
+  if (i === 0) {
+    if (cuts[0].slice(0, 7) !== date.slice(0, 7)) return calendar();
+    const from = date.slice(0, 8) + '01';
+    return { from: from, to: cuts[0], month: mon(cuts[0]), custom: false, range: md(from) + '~' + md(cuts[0]) };
+  }
+  if (i > 0) {
+    const from = addDays_(cuts[i - 1], 1);
+    return { from: from, to: cuts[i], month: mon(cuts[i]), custom: true, range: md(from) + '~' + md(cuts[i]) };
+  }
+  const last = cuts[cuts.length - 1], from = addDays_(last, 1);
+  return { from: from, to: '9999-12-31', month: mon(last) % 12 + 1, custom: true, range: md(from) + '~' };
+}
+
+/** 월목표 현황 (신카접수·수신서작성·센터등록 등). calendar=true 면 달력 기준 한 달 */
+function computeMonth_(ctx, date, calendar) {
+  const per = calendar ? { from: date.slice(0, 8) + '01', to: date.slice(0, 8) + '31', month: Number(date.slice(5, 7)) } : goalPeriod_(ctx, date);
+  const from = per.from;
+  const to = per.to;
   const stages = ctx.monthlyStages;
   const reports = ctx.reports.filter(r => r.date >= from && r.date <= to && stages.indexOf(r.stage) >= 0);
   const groupRows = ctx.groups.map(g => ({ name: g, counts: {}, total: 0 }));
@@ -373,7 +406,8 @@ function computeMonth_(ctx, date) {
     p.counts[r.stage] = (p.counts[r.stage] || 0) + 1; p.total++;
   });
   return {
-    month: Number(date.slice(5, 7)),
+    month: per.month,
+    from: from, to: to, range: per.range || '',
     stages: stages,
     groupRows: groupRows.filter(g => g.name !== LEADER_GROUP && (g.name !== '미분류' || g.total > 0)),
     personRows: Object.keys(people).map(k => people[k])
@@ -711,6 +745,8 @@ function computeMe_(ctx, name, date) {
   // 이번 달
   const mFrom = date.slice(0, 8) + '01', mTo = date.slice(0, 8) + '31';
   const monthRows = mine.filter(r => r.date >= mFrom && r.date <= mTo);
+  const gp = goalPeriod_(ctx, date), gc = {};
+  mine.filter(r => r.date >= gp.from && r.date <= gp.to).forEach(r => { gc[r.stage] = (gc[r.stage] || 0) + 1; });
   const mc = {};
   monthRows.forEach(r => { mc[r.stage] = (mc[r.stage] || 0) + 1; });
   const workdays = [];
@@ -743,7 +779,7 @@ function computeMe_(ctx, name, date) {
       reports: todayRows.slice().sort((a, b) => (a.at || '').localeCompare(b.at || '')).map(r => ({ id: r.id, time: (r.at || '').slice(11, 16), stage: r.stage, type: r.type, score: r.score })),
     },
     week: { from: labelDate_(mon), to: labelDate_(fri), score: me ? me.score : 0, counts: me ? me.counts : {}, rank: rank, people: ranked.length, days: days },
-    month: { month: Number(date.slice(5, 7)), score: monthRows.reduce((a, r) => a + r.score, 0), counts: mc, workdays: workdays.length, submitDays: submitDays, achieveDays: achieveDays },
+    month: { month: Number(date.slice(5, 7)), score: monthRows.reduce((a, r) => a + r.score, 0), counts: mc, goalMonth: gp.month, goalRange: gp.range, goalCounts: gc, workdays: workdays.length, submitDays: submitDays, achieveDays: achieveDays },
     attend: { counts: { 출석: att.출석, 지각: att.지각, 결석: att.결석 }, rate: att.rate, today: todayAtt ? todayAtt.status : '', isDay: isAttendDay_(ctx, date) },
     warnings: warn,
   };
@@ -769,7 +805,7 @@ function msgMonthly_(ctx, month) { // month = 'yyyy-MM' (결산할 달)
     mvp.forEach((p, i) => lines.push(['🥇', '🥈', '🥉'][i] + ' ' + esc_(p.name) + ' ' + p.score + '점'));
   }
 
-  const mo = computeMonth_(ctx, from);
+  const mo = computeMonth_(ctx, from, true);
   if (mo.stages.length) {
     lines.push('', '🎯 <b>월목표</b>');
     mo.stages.forEach(st => {
@@ -809,6 +845,11 @@ function computeDashboard_(ctx, date) {
     stageTable: ctx.stages,
     home: computeHome_(ctx, date),
     month: computeMonth_(ctx, date),
+    monthPrev: (function () {
+      const cur = goalPeriod_(ctx, date);
+      const prev = goalPeriod_(ctx, addDays_(cur.from, -1));
+      return prev.custom ? computeMonth_(ctx, prev.from) : null;
+    })(),
     week: computeWeek_(ctx, date),
     cum: computeCumulative_(ctx),
     generatedAt: ctx.now.date + ' ' + ctx.now.hm,
@@ -867,24 +908,25 @@ function seasonOf_(settings, date) {
 
 function msgCelebrate_(ctx, r) {
   const icon = /수신서/.test(r.stage) ? '📜' : /센터/.test(r.stage) ? '⛪' : /신카/.test(r.stage) ? '💌' : '🌟';
-  const month = r.date.slice(0, 7);
+  const gp = goalPeriod_(ctx, r.date);
+  const inP = x => x.date >= gp.from && x.date <= gp.to;
   // r.upto 가 있으면 그 보고까지만 센다 (지난 보고 축하를 다시 보낼 때 "몇 건째"가 맞도록)
   const pool = ctx.reports.slice(0, r.upto != null ? r.upto + 1 : ctx.reports.length);
-  const teamCount = pool.filter(x => x.stage === r.stage && x.date.slice(0, 7) === month).length;
-  const mineCount = pool.filter(x => x.stage === r.stage && x.name === r.name && x.date.slice(0, 7) === month).length;
+  const teamCount = pool.filter(x => x.stage === r.stage && inP(x)).length;
+  const mineCount = pool.filter(x => x.stage === r.stage && x.name === r.name && inP(x)).length;
   const lines = [
     seasonOf_(ctx.settings, r.date) === 'xmas' ? '🎉🎄 <b>축하합니다!</b> 🎄🎉' : '🎉🎍 <b>축하합니다!</b> 🎍🎉',
     '',
     icon + ' ' + esc_(r.group) + ' <b>' + esc_(r.name) + '</b>님 <b>' + esc_(r.stage) + '</b> 완료!',
     '',
-    '✨ 이번 달 특전대 ' + esc_(r.stage) + ' ' + teamCount + '건째' + (mineCount > 1 ? ' (' + esc_(r.name) + '님 ' + mineCount + '번째)' : ''),
+    '✨ ' + gp.month + '월 특전대 ' + esc_(r.stage) + ' ' + teamCount + '건째' + (mineCount > 1 ? ' (' + esc_(r.name) + '님 ' + mineCount + '번째)' : ''),
     '모두 함께 축하해 주세요 👏👏',
   ];
   return lines.join('\n');
 }
 
 module.exports = {
-  seasonOf_,
+  seasonOf_, goalPeriod_,
   NO_ACTIVITY,
   findDuplicate_,
   TZ, WEEKDAYS, fmtKST,

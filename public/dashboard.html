@@ -599,6 +599,7 @@ body.sd .card h2{color:#3B1F14!important}
       return '<tr><td class="medal">' + medals[i] + '</td><td class="name">' + esc(x.name) + '</td><td>' + esc(x.group) + '</td><td><b>' + x.score + '점</b></td><td>' + pills(ds, x.counts) + '</td></tr>';
     });
     out += renderMonth(d.month);
+    out += renderMonthResult(d.monthPrev);
     out += card('🎁 오늘 TOP3', table(['순위', '활동자', '조', '점수', '활동내역'], top, '아직 보고가 없습니다'), '', 'red');
 
     var gr = h.groupRank.map(function (x, i) { return '<tr><td>' + (i + 1) + '</td><td class="name">' + esc(x.name) + '</td><td><b>' + x.score + '점</b>' + (x.max ? '<span class="muted">/' + x.max + '점</span>' : '') + '</td></tr>'; });
@@ -699,7 +700,20 @@ body.sd .card h2{color:#3B1F14!important}
       return '<tr><td class="name">' + esc(x.name) + '</td><td>' + esc(x.group) + '</td>' + m.stages.map(function (s) { return '<td>' + (x.counts[s] || 0) + '</td>'; }).join('') + '</tr>';
     });
     return card('🎯 ' + m.month + '월 월목표 현황',
-      table(['활동자', '조'].concat(m.stages.map(esc)), p, '이번 달 실적이 아직 없습니다'), '건수', 'gold');
+      table(['활동자', '조'].concat(m.stages.map(esc)), p, '이번 기간 실적이 아직 없습니다'), m.range ? m.range + ' · 건수' : '건수', 'gold');
+  }
+  function renderMonthResult(m) { // 끝난 월목표 기간 결과 (조별 + 개인별)
+    if (!m || !m.stages.length) return '';
+    var g = m.groupRows.map(function (x) {
+      return '<tr><td class="name">' + esc(x.name) + '</td>' + m.stages.map(function (s) { return '<td>' + (x.counts[s] || 0) + '</td>'; }).join('') + '<td><b>' + x.total + '</b></td></tr>';
+    });
+    var tot = m.stages.map(function (s) { return m.groupRows.reduce(function (a, x) { return a + (x.counts[s] || 0); }, 0) + m.personRows.filter(function (x) { return x.group === '대장'; }).reduce(function (a, x) { return a + (x.counts[s] || 0); }, 0); });
+    g.push('<tr class="sep"><td class="name">합계</td>' + tot.map(function (n) { return '<td><b>' + n + '</b></td>'; }).join('') + '<td><b>' + tot.reduce(function (a, n) { return a + n; }, 0) + '</b></td></tr>');
+    var p = m.personRows.map(function (x) {
+      return '<tr><td class="name">' + esc(x.name) + '</td><td>' + esc(x.group) + '</td>' + m.stages.map(function (s) { return '<td>' + (x.counts[s] || '<span class="muted">0</span>') + '</td>'; }).join('') + '</tr>';
+    });
+    return card('📜 ' + m.month + '월 월목표 결과 (조별)', table(['조'].concat(m.stages.map(esc), ['합계']), g), m.range + ' · 마감', 'gold') +
+      card('📜 ' + m.month + '월 월목표 결과 (개인별)', table(['활동자', '조'].concat(m.stages.map(esc)), p, '실적이 없습니다'), m.range + ' · 마감', 'gold');
   }
 
   function aggTables(a, title, range, personExtraHeads, personExtra) {
