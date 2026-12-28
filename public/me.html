@@ -50,6 +50,34 @@
   .btns a.p { background:#c62828; color:#fff; } .btns a.s { background:#fff; color:var(--g2); }
   .loading, .empty { text-align:center; color:var(--mu); padding:30px 0; }
   .off { background:rgba(255,255,255,.12); color:#fff; border-radius:12px; padding:10px; text-align:center; font-size:14px; margin-bottom:12px; }
+
+  /* ── 새해 설날 색동 ── */
+  body.sd { background:#FBF6EC; background-image:radial-gradient(rgba(150,110,60,.10) 1px, transparent 1.5px); background-size:7px 7px; color:#3B1F14; }
+  body.sd::before, body.sd::after { content:''; position:fixed; left:0; right:0; height:10px; z-index:3; pointer-events:none;
+    background:repeating-linear-gradient(90deg,#C8102E 0 22px,#F2B705 22px 44px,#1F7A4D 44px 66px,#1D4E9E 66px 88px,#F5F0E6 88px 110px,#D9467A 110px 132px); }
+  body.sd::before { top:0; } body.sd::after { bottom:0; }
+  body.sd header { background:#9B1C1C; border-radius:14px; padding:16px 0 20px; margin:6px 0 14px; position:relative; overflow:hidden; box-shadow:0 8px 22px rgba(155,28,28,.25); }
+  body.sd header::after { content:''; position:absolute; left:0; right:0; bottom:0; height:8px;
+    background:repeating-linear-gradient(90deg,#C8102E 0 18px,#F2B705 18px 36px,#1F7A4D 36px 54px,#1D4E9E 54px 72px,#F5F0E6 72px 90px,#D9467A 90px 108px); }
+  body.sd header .t { color:#F9D976; opacity:1; font-weight:700; }
+  body.sd .pick select { border:1.5px solid #EADFCB; }
+  body.sd .card { background:#FFFDF8; border:1px solid #EADFCB; box-shadow:0 3px 12px rgba(120,60,20,.08); }
+  body.sd .big b { color:#7F1D1D; }
+  body.sd .bar { background:#F3E9DA; }
+  body.sd .bar i { background:linear-gradient(90deg,#F2B705,#C8102E); }
+  body.sd .pill { background:#FBEDE4; color:#9B1C1C; }
+  body.sd .pill.zero { background:#F4EFE7; color:#B3A99A; }
+  body.sd .btns a.p { background:#9B1C1C; } body.sd .btns a.s { background:#fff; color:#9B1C1C; border:1.5px solid #EADFCB; }
+  body.sd .off { background:#FDF3D6; color:#6B4A00; }
+  body.sd .d.today { outline-color:#9B1C1C; }
+  body.sd .k .n { color:#7F1D1D; } body.sd .k.red .n { color:var(--red); } body.sd .k.or .n { color:var(--or); }
+  body.sd .box { padding-top:22px; padding-bottom:48px; }
+  .cfbox { position:fixed; inset:0; pointer-events:none; z-index:4; overflow:hidden; }
+  .cfbox i { position:absolute; top:-20px; width:var(--w); height:var(--h); animation:cffall linear infinite; }
+  .cfbox i b { display:block; width:100%; height:100%; background:var(--c); border-radius:1px; animation:cfflip var(--fl) ease-in-out infinite alternate; }
+  @keyframes cffall { 0% { transform:translate(0,0); } 25% { transform:translate(var(--dx),27vh); } 50% { transform:translate(calc(var(--dx) * -0.6),55vh); } 75% { transform:translate(var(--dx),82vh); } 100% { transform:translate(calc(var(--dx) * -0.3),112vh); } }
+  @keyframes cfflip { 0% { transform:rotate3d(1,.4,.2,0deg); } 100% { transform:rotate3d(1,.4,.2,540deg); } }
+  @media (prefers-reduced-motion: reduce) { .cfbox { display:none; } }
 </style>
 </head>
 <body>
@@ -131,10 +159,38 @@
       '<div class="k red"><div class="n">' + a.counts['결석'] + '</div><div class="l">결석</div></div>' +
       '</div>' + (a.rate != null ? '<div class="msg ok" style="margin-top:12px">출석률 ' + a.rate + '%</div>' : '') + '</div>';
 
-    if (d.season === 'newyear') { out = out.replace(/🎄/g, '🎍'); document.querySelector('header .t').textContent = '🎍 신학 선봉 특전대'; }
+    if (d.season === 'newyear') { out = out.replace(/🎄/g, '🎍'); } if (d.season && typeof sdTheme === 'function') sdTheme(d.season === 'newyear');
     $('view').innerHTML = out;
   }
 })();
+</script>
+<script>
+  /* 설날 색동 테마 + 꽃가루 (12/1~12/25 크리스마스 외에는 새해) */
+  function sdTheme(on) {
+    var b = document.body;
+    if (!on) { b.classList.remove('sd'); var x = document.querySelector('.cfbox'); if (x) x.remove(); return; }
+    if (b.classList.contains('sd')) return;
+    b.classList.add('sd');
+    document.querySelector('header .t').textContent = '2027 새해, 신학 선봉 특전대';
+    var box = document.createElement('div'); box.className = 'cfbox'; box.setAttribute('aria-hidden', 'true');
+    var cols = ['#C8102E', '#F2B705', '#1F7A4D', '#1D4E9E', '#D9467A', '#E9A23B', '#FFFFFF'];
+    var m = window.innerWidth < 600 ? 30 : 60;
+    for (var j = 0; j < m; j++) {
+      var c = document.createElement('i'), w = 5 + Math.random() * 6;
+      c.style.setProperty('--w', w.toFixed(1) + 'px');
+      c.style.setProperty('--h', (w * (1.2 + Math.random() * 0.9)).toFixed(1) + 'px');
+      c.style.setProperty('--c', cols[j % cols.length]);
+      c.style.setProperty('--dx', (Math.random() * 140 - 70).toFixed(0) + 'px');
+      c.style.setProperty('--fl', (0.8 + Math.random() * 1.6).toFixed(2) + 's');
+      c.style.left = Math.random() * 100 + 'vw';
+      c.style.opacity = (0.75 + Math.random() * 0.25).toFixed(2);
+      c.style.animationDuration = (6 + Math.random() * 8) + 's';
+      c.style.animationDelay = (-Math.random() * 14) + 's';
+      c.appendChild(document.createElement('b')); box.appendChild(c);
+    }
+    b.appendChild(box);
+  }
+  (function () { var md = new Date(Date.now() + 9 * 3600e3).toISOString().slice(5, 10); sdTheme(!(md >= '12-01' && md <= '12-25')); })();
 </script>
 </body>
 </html>
