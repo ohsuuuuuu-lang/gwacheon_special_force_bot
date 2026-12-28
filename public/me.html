@@ -151,7 +151,7 @@
       '<div class="k"><div class="n">' + m.score + '</div><div class="l">점수</div></div>' +
       '<div class="k"><div class="n">' + m.submitDays + '<small style="font-size:15px;color:#9ca3af">/' + m.workdays + '</small></div><div class="l">보고한 날</div></div>' +
       '<div class="k"><div class="n">' + m.achieveDays + '</div><div class="l">달성한 날</div></div>' +
-      '</div>' + (d.monthlyStages.length ? '<div style="margin-top:12px;font-size:14px;color:#6b7280;font-weight:700;text-align:center">🎯 ' + (m.goalMonth || m.month) + '월 월목표' + (m.goalRange ? ' (' + esc(m.goalRange) + ')' : '') + '</div>' + pills(d.monthlyStages, m.goalCounts || m.counts) : '') + '</div>';
+      '</div>' + (d.monthlyStages.length ? '<div style="margin-top:12px;font-size:14px;color:#6b7280;font-weight:700;text-align:center">🎯 ' + (m.goalMonth || m.month) + '월 목표' + (m.goalRange ? ' (' + esc(m.goalRange) + ')' : '') + '</div>' + pills(d.monthlyStages, m.goalCounts || m.counts) : '') + '</div>';
 
     out += '<div class="card"><h2>📋 ' + m.month + '월 출결 <small>' + (a.isDay ? '오늘 ' + (a.today || '미체크') : '월·수·금') + '</small></h2><div class="grid">' +
       '<div class="k"><div class="n">' + a.counts['출석'] + '</div><div class="l">출석</div></div>' +

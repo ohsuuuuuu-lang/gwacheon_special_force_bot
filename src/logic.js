@@ -358,40 +358,44 @@ function countsText_(ctx, counts) {
 }
 
 /**
- * 월목표 기간. 개강등록일 기준으로 끊는다.
- * 설정 GOAL_CUTOFFS = 각 기간의 마지막 날(개강등록일) 목록 (기본: 11/30, 1/4, 2/12, 3/17, 4/14, 5/17, 6/16).
- * 마지막 날의 달이 그 기간의 이름이 된다 (12/1~1/4 → 1월, 1/5~2/12 → 2월).
- * 목록 앞쪽 날짜는 달력 그대로, 마지막 날 이후는 다음 달 이름으로 계속 센다.
+ * 월목표 기간: "N월 목표" = N월 1일 ~ 다음 달 개강등록일.
+ * 설정 GOAL_CUTOFFS = 개강등록일 목록 (기본: 1/4, 2/12, 3/17, 4/14, 5/17, 6/16).
+ *   12월 목표 12/1~1/4, 1월 목표 1/1~2/12, 2월 목표 2/1~3/17 … (앞 기간과 며칠 겹친다)
+ * 첫 기간 이전 날짜는 달력 한 달, 마지막 개강등록일 이후는 그 달 1일부터 계속 센다.
  */
-const GOAL_CUTOFFS_DEFAULT = '2026-11-30, 2027-01-04, 2027-02-12, 2027-03-17, 2027-04-14, 2027-05-17, 2027-06-16';
-function goalPeriod_(ctx, date) {
+const GOAL_CUTOFFS_DEFAULT = '2027-01-04, 2027-02-12, 2027-03-17, 2027-04-14, 2027-05-17, 2027-06-16';
+function goalPeriods_(ctx) {
   const raw = (ctx && ctx.settings && ctx.settings.GOAL_CUTOFFS) || GOAL_CUTOFFS_DEFAULT;
   const cuts = splitList_(raw).map(normDate_).filter(Boolean).sort();
-  const mon = d => Number(d.slice(5, 7));
-  const md = d => mon(d) + '/' + Number(d.slice(8, 10));
-  const calendar = () => {
-    const from = date.slice(0, 8) + '01';
-    let to = from; while (addDays_(to, 1).slice(0, 7) === from.slice(0, 7)) to = addDays_(to, 1);
-    return { from: from, to: to, month: mon(date), custom: false, range: md(from) + '~' + md(to) };
-  };
-  if (!cuts.length) return calendar();
-  const i = cuts.findIndex(c => c >= date);
-  if (i === 0) {
-    if (cuts[0].slice(0, 7) !== date.slice(0, 7)) return calendar();
-    const from = date.slice(0, 8) + '01';
-    return { from: from, to: cuts[0], month: mon(cuts[0]), custom: false, range: md(from) + '~' + md(cuts[0]) };
-  }
-  if (i > 0) {
-    const from = addDays_(cuts[i - 1], 1);
-    return { from: from, to: cuts[i], month: mon(cuts[i]), custom: true, range: md(from) + '~' + md(cuts[i]) };
-  }
-  const last = cuts[cuts.length - 1], from = addDays_(last, 1);
-  return { from: from, to: '9999-12-31', month: mon(last) % 12 + 1, custom: true, range: md(from) + '~' };
+  const md = d => Number(d.slice(5, 7)) + '/' + Number(d.slice(8, 10));
+  const prevMonth1 = d => { const y = Number(d.slice(0, 4)), m = Number(d.slice(5, 7)); return m === 1 ? (y - 1) + '-12-01' : y + '-' + pad2_(m - 1) + '-01'; };
+  const list = cuts.map(c => { const from = prevMonth1(c); return { from: from, to: c, month: Number(from.slice(5, 7)), custom: true, range: md(from) + '~' + md(c) }; });
+  if (cuts.length) { const last = cuts[cuts.length - 1], from = last.slice(0, 8) + '01'; list.push({ from: from, to: '9999-12-31', month: Number(from.slice(5, 7)), custom: true, range: md(from) + '~' }); }
+  return list;
+}
+/** 그 날짜가 들어가는 기간들 (겹치는 날은 2개, 마감이 빠른 순) */
+function activeGoalPeriods_(ctx, date) {
+  return goalPeriods_(ctx).filter(p => p.from <= date && date <= p.to);
+}
+function goalPeriod_(ctx, date) {
+  const act = activeGoalPeriods_(ctx, date);
+  if (act.length) return act[0];
+  const from = date.slice(0, 8) + '01';
+  let to = from; while (addDays_(to, 1).slice(0, 7) === from.slice(0, 7)) to = addDays_(to, 1);
+  const md = d => Number(d.slice(5, 7)) + '/' + Number(d.slice(8, 10));
+  return { from: from, to: to, month: Number(date.slice(5, 7)), custom: false, range: md(from) + '~' + md(to) };
+}
+/** 누적현황 맨 위 결과 표: 가장 최근에 마감된 기간, 없으면 지금 진행 중인 기간 */
+function goalResultPeriod_(ctx, date) {
+  const done = goalPeriods_(ctx).filter(p => p.to < date);
+  if (done.length) return Object.assign({}, done[done.length - 1], { ongoing: false });
+  const cur = goalPeriod_(ctx, date);
+  return cur.custom ? Object.assign({}, cur, { ongoing: true }) : null;
 }
 
 /** 월목표 현황 (신카접수·수신서작성·센터등록 등). calendar=true 면 달력 기준 한 달 */
-function computeMonth_(ctx, date, calendar) {
-  const per = calendar ? { from: date.slice(0, 8) + '01', to: date.slice(0, 8) + '31', month: Number(date.slice(5, 7)) } : goalPeriod_(ctx, date);
+function computeMonth_(ctx, date, calendar, period) {
+  const per = period || (calendar ? { from: date.slice(0, 8) + '01', to: date.slice(0, 8) + '31', month: Number(date.slice(5, 7)) } : goalPeriod_(ctx, date));
   const from = per.from;
   const to = per.to;
   const stages = ctx.monthlyStages;
@@ -407,7 +411,7 @@ function computeMonth_(ctx, date, calendar) {
   });
   return {
     month: per.month,
-    from: from, to: to, range: per.range || '',
+    from: from, to: to, range: per.range || '', ongoing: !!per.ongoing,
     stages: stages,
     groupRows: groupRows.filter(g => g.name !== LEADER_GROUP && (g.name !== '미분류' || g.total > 0)),
     personRows: Object.keys(people).map(k => people[k])
@@ -845,12 +849,8 @@ function computeDashboard_(ctx, date) {
     stageTable: ctx.stages,
     home: computeHome_(ctx, date),
     month: computeMonth_(ctx, date),
-    monthPrev: (function () {
-      const cur = goalPeriod_(ctx, date);
-      const prev = goalPeriod_(ctx, addDays_(cur.from, -1));
-      if (prev.custom) return computeMonth_(ctx, prev.from);
-      return cur.custom ? Object.assign(computeMonth_(ctx, date), { ongoing: true }) : null; // 첫 기간은 진행 중에도 보여줌
-    })(),
+    monthNext: (function () { const act = activeGoalPeriods_(ctx, date); return act.length > 1 ? computeMonth_(ctx, date, false, act[1]) : null; })(),
+    monthPrev: (function () { const p = goalResultPeriod_(ctx, date); return p ? computeMonth_(ctx, date, false, p) : null; })(),
     week: computeWeek_(ctx, date),
     cum: computeCumulative_(ctx),
     generatedAt: ctx.now.date + ' ' + ctx.now.hm,
@@ -927,7 +927,7 @@ function msgCelebrate_(ctx, r) {
 }
 
 module.exports = {
-  seasonOf_, goalPeriod_,
+  seasonOf_, goalPeriod_, goalPeriods_, activeGoalPeriods_, goalResultPeriod_,
   NO_ACTIVITY,
   findDuplicate_,
   TZ, WEEKDAYS, fmtKST,

@@ -599,6 +599,7 @@ body.sd .card h2{color:#3B1F14!important}
       return '<tr><td class="medal">' + medals[i] + '</td><td class="name">' + esc(x.name) + '</td><td>' + esc(x.group) + '</td><td><b>' + x.score + '점</b></td><td>' + pills(ds, x.counts) + '</td></tr>';
     });
     out += renderMonth(d.month);
+    out += renderMonth(d.monthNext);
     out += card('🎁 오늘 TOP3', table(['순위', '활동자', '조', '점수', '활동내역'], top, '아직 보고가 없습니다'), '', 'red');
 
     var gr = h.groupRank.map(function (x, i) { return '<tr><td>' + (i + 1) + '</td><td class="name">' + esc(x.name) + '</td><td><b>' + x.score + '점</b>' + (x.max ? '<span class="muted">/' + x.max + '점</span>' : '') + '</td></tr>'; });
@@ -698,7 +699,7 @@ body.sd .card h2{color:#3B1F14!important}
     var p = m.personRows.map(function (x) {
       return '<tr><td class="name">' + esc(x.name) + '</td><td>' + esc(x.group) + '</td>' + m.stages.map(function (s) { return '<td>' + (x.counts[s] || 0) + '</td>'; }).join('') + '</tr>';
     });
-    return card('🎯 ' + m.month + '월 월목표 현황',
+    return card('🎯 ' + m.month + '월 목표 현황',
       table(['활동자', '조'].concat(m.stages.map(esc)), p, '이번 기간 실적이 아직 없습니다'), m.range ? m.range + ' · 건수' : '건수', 'gold');
   }
   function renderMonthResult(m) { // 끝난 월목표 기간 결과 (조별 + 개인별)
@@ -711,8 +712,8 @@ body.sd .card h2{color:#3B1F14!important}
     var p = m.personRows.map(function (x) {
       return '<tr><td class="name">' + esc(x.name) + '</td><td>' + esc(x.group) + '</td>' + m.stages.map(function (s) { return '<td>' + (x.counts[s] || '<span class="muted">0</span>') + '</td>'; }).join('') + '</tr>';
     });
-    return card('📜 ' + m.month + '월 월목표 결과 (개인별)', table(['활동자', '조'].concat(m.stages.map(esc)), p, '실적이 없습니다'), m.range + (m.ongoing ? ' · 진행 중' : ' · 마감'), 'gold') +
-      card('📜 ' + m.month + '월 월목표 결과 (조별)', table(['조'].concat(m.stages.map(esc), ['합계']), g), m.range + (m.ongoing ? ' · 진행 중' : ' · 마감'), 'gold');
+    return card('📜 ' + m.month + '월 목표 결과 (개인별)', table(['활동자', '조'].concat(m.stages.map(esc)), p, '실적이 없습니다'), m.range + (m.ongoing ? ' · 진행 중' : ' · 마감'), 'gold') +
+      card('📜 ' + m.month + '월 목표 결과 (조별)', table(['조'].concat(m.stages.map(esc), ['합계']), g), m.range + (m.ongoing ? ' · 진행 중' : ' · 마감'), 'gold');
   }
 
   function aggTables(a, title, range, personExtraHeads, personExtra) {
