@@ -283,6 +283,125 @@
   body.ny-bok header::after { background:repeating-linear-gradient(90deg,#b91c1c 0 14px,#d4a017 14px 28px); }
   body.ny-bok .tabs button.on { background:#d4a017; color:#3b2a00; }
   body.ny-bok .nav button { background:#7f1d1d; } body.ny-bok .nav button.today { background:#d4a017; color:#3b2a00; }
+
+  /* ── 새해: 네이비 + 러스트 (차분한 단색, 각진 모서리) ── */
+  body.hs { --g:#164B60; --g2:#0E3443; --gl:#E6EEF2; --red:#C2562B; --red2:#A9431C; --redl:#FBEAE2;
+    --gold:#D9B200; --goldl:#FFF6DC; --or:#C2562B; --orl:#FBEAE2; --line:#D6E2E8; --tx:#1E2A30; --mu:#6F8791; --bg:#FAFAF8;
+    background:#FAFAF8; color:#1E2A30; word-break:keep-all; }
+  body.hs::before { display:none; }
+  body.hs header { background:#0A2530; border:0; border-radius:2px; box-shadow:none; text-align:left; padding:22px 22px 20px; }
+  body.hs header::after { background:#C2562B; height:4px; opacity:1; }
+  body.hs header .lights { font-size:13px; letter-spacing:.12em; font-weight:700; color:#F0A27F; margin-bottom:8px; }
+  body.hs header h1 { color:#F3F6F7; text-shadow:none; font-weight:800; }
+  body.hs header .sub { color:#C9D8DF; opacity:1; }
+  body.hs .nav .date, body.hs .foot { color:#1E2A30; }
+  body.hs .nav button { background:#164B60; border-radius:2px; }
+  body.hs .nav button.today { background:#C2562B; color:#fff; }
+  body.hs .tabs button { background:#FFFFFD; border:1.5px solid #B7C5CC; border-radius:2px; color:#1E2A30; box-shadow:none; }
+  body.hs .tabs button.on { background:#164B60; border-color:#164B60; color:#fff; box-shadow:none; }
+  body.hs .card { background:#FFFFFD; border:1.5px solid #D6E2E8; border-radius:2px; box-shadow:none; }
+  body.hs .card h2, body.hs .card.red h2, body.hs .card.gold h2 { background:#FFFFFD; color:#0E3443; border-bottom:1.5px solid #D6E2E8; font-weight:800; }
+  body.hs .card h2::before { content:''; display:inline-block; width:4px; height:18px; background:#164B60; margin-right:2px; flex:0 0 auto; }
+  body.hs .card.red h2::before { background:#C2562B; }
+  body.hs .card.gold h2::before { background:#D9B200; }
+  body.hs .card h2 { justify-content:flex-start; }
+  body.hs .card h2 small { margin-left:auto; }
+  body.hs th, body.hs .card.red th { background:#164B60; }
+  body.hs .card.red th { background:#0E3443; }
+  body.hs .stat { border-radius:2px; background:#E6EEF2; }
+  body.hs .stat:nth-child(2n) { background:#FBEAE2; }
+  body.hs .stat .v { color:#0E3443; font-variant-numeric:tabular-nums; }
+  body.hs .stat:nth-child(2n) .v { color:#A9431C; }
+  body.hs .pill, body.hs .chip, body.hs .tag, body.hs .kind { border-radius:2px; }
+  body.hs .notice { background:#FFF6DC; color:#5c4a00; border:1.5px solid #E8D58A; border-radius:2px; }
+  body.hs .foot a { background:#164B60; color:#fff !important; border-radius:2px; box-shadow:none; }
+  body.hs tr.sep td { border-top:2px solid #B7C5CC; }
+
+
+  /* 새해 배경: 2027 양띠 새벽 — 첫 해가 뜨는 언덕과 양 떼 */
+  body.hs { background:#EEF3F5; }
+  .dawn { display:none; }
+  body.hs .dawn { display:block; position:relative; height:240px; margin-top:-40px; pointer-events:none; }
+  @media (max-width:760px) { body.hs .dawn { height:170px; margin-top:-24px; } }
+  body.hs .dawn svg { width:100%; height:100%; display:block; }
+  body.hs .dawn .sun { transform-origin:960px 200px; animation:rise 2.4s cubic-bezier(.2,.7,.2,1) both; }
+  @keyframes rise { from { transform:translateY(70px); opacity:0; } to { transform:none; opacity:1; } }
+  @media (prefers-reduced-motion: reduce) { body.hs .dawn .sun { animation:none; } }
+  body.hs header { position:relative; }
+  body.hs header::before { content:''; position:absolute; right:28px; bottom:4px; width:120px; height:60px; border-radius:120px 120px 0 0;
+    background:radial-gradient(circle at 50% 100%, #E38A62 0 34%, #C2562B55 35% 60%, transparent 61%); }
+  @media (max-width:760px) { body.hs header::before { display:none; } }
+  body.hs header .lights { text-transform:none; letter-spacing:.02em; font-size:14px; }
+
+  /* ── 새해 (ui-ux-pro-max 추천): Aurora 배경 + 은은한 유리 카드, Spiritual purple + warm gold ── */
+  body.uv { --g:#6D28D9; --g2:#4C1D95; --gl:#F3EEFF; --red:#7C3AED; --red2:#5B21B6; --redl:#F3EEFF;
+    --gold:#A16207; --goldl:#FEF7E0; --or:#A16207; --orl:#FEF3C7; --line:#E4DCFB; --tx:#2E1065; --mu:#5B5675; --bg:#FAF5FF;
+    background:#FAF5FF; color:#2E1065; word-break:keep-all; }
+  body.uv::before { display:block; content:''; position:fixed; inset:-20vmax; z-index:0; pointer-events:none; opacity:1;
+    background:
+      radial-gradient(38vmax 30vmax at 18% 12%, rgba(167,139,250,.45), transparent 70%),
+      radial-gradient(34vmax 26vmax at 85% 18%, rgba(252,211,77,.40), transparent 70%),
+      radial-gradient(40vmax 30vmax at 70% 88%, rgba(196,181,253,.40), transparent 70%),
+      radial-gradient(30vmax 24vmax at 10% 80%, rgba(253,230,138,.35), transparent 70%);
+    filter:blur(8px); animation:aurora 14s ease-in-out infinite alternate; }
+  @keyframes aurora { to { transform:translate3d(3vmax,-2vmax,0) scale(1.06); } }
+  @media (prefers-reduced-motion: reduce) { body.uv::before { animation:none; } }
+  body.uv header { background:linear-gradient(120deg,#4C1D95 0%,#6D28D9 55%,#A16207 140%); border-radius:18px; box-shadow:0 10px 30px rgba(76,29,149,.22); }
+  body.uv header::after { display:none; }
+  body.uv header .lights { font-size:14px; font-weight:700; letter-spacing:.02em; color:#FDE68A; }
+  body.uv header h1 { color:#FFFFFF; text-shadow:none; }
+  body.uv header .sub { color:#EDE9FE; opacity:1; }
+  body.uv .nav .date { color:#2E1065; }
+  body.uv .nav button { background:#6D28D9; border-radius:12px; min-height:44px; min-width:44px; }
+  body.uv .nav button.today { background:#A16207; }
+  body.uv .tabs button { background:rgba(255,255,255,.72); -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px); border:1px solid #E4DCFB; border-radius:14px; color:#2E1065; transition:background .2s; }
+  body.uv .tabs button.on { background:#6D28D9; border-color:#6D28D9; color:#fff; box-shadow:0 6px 16px rgba(109,40,217,.25); }
+  body.uv .card { background:rgba(255,255,255,.86); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); border:1px solid rgba(221,214,254,.9); border-radius:18px; box-shadow:0 4px 18px rgba(76,29,149,.07); }
+  body.uv .card h2, body.uv .card.red h2, body.uv .card.gold h2 { background:transparent; color:#2E1065; border-bottom:1px solid #EDE7FD; }
+  body.uv .card.gold h2 { color:#713F12; }
+  body.uv th { background:#5B21B6; }
+  body.uv .card.red th { background:#4C1D95; }
+  body.uv .stat { background:#F3EEFF; border-radius:14px; }
+  body.uv .stat:nth-child(2n) { background:#FEF7E0; }
+  body.uv .stat .v { color:#4C1D95; font-variant-numeric:tabular-nums; }
+  body.uv .stat:nth-child(2n) .v { color:#854D0E; }
+  body.uv .notice { background:rgba(254,247,224,.9); color:#713F12; border:1px solid #F5DF9B; border-radius:14px; }
+  body.uv .chip, body.uv .tag.miss { background:#F3EEFF; color:#5B21B6; }
+  body.uv .foot a { background:#6D28D9; color:#fff !important; border-radius:14px; box-shadow:0 6px 16px rgba(109,40,217,.22); }
+  body.uv button:focus-visible, body.uv a:focus-visible { outline:3px solid #A16207; outline-offset:2px; }
+  body.uv tr.sep td { border-top:2px solid #DDD6FE; }
+
+  /* 새해 눈 */
+  body.ny.uv .snow { display:block !important; }
+  body.uv .snow i { color:#fff; text-shadow:0 0 3px rgba(91,33,182,.55), 0 0 8px rgba(255,255,255,.95); }
+
+  /* ── 새해 설날 색동 (선택안 ①) ── */
+  body.sd::before { animation:none !important; filter:none !important; inset:0 !important; }
+/* ① 설날 색동 + 한지 */
+body.sd{background:#FBF6EC!important;--tx:#3B1F14;color:#3B1F14}
+body.sd::before{background:
+ repeating-linear-gradient(90deg,#C8102E 0 22px,#F2B705 22px 44px,#1F7A4D 44px 66px,#1D4E9E 66px 88px,#F5F0E6 88px 110px,#D9467A 110px 132px) top/100% 10px no-repeat,
+ repeating-linear-gradient(90deg,#C8102E 0 22px,#F2B705 22px 44px,#1F7A4D 44px 66px,#1D4E9E 66px 88px,#F5F0E6 88px 110px,#D9467A 110px 132px) bottom/100% 10px no-repeat,
+ radial-gradient(rgba(150,110,60,.10) 1px,transparent 1.5px) 0 0/7px 7px,#FBF6EC!important;opacity:1}
+body.sd header{background:#9B1C1C!important;box-shadow:0 8px 22px rgba(155,28,28,.25)!important;border-radius:14px!important}
+body.sd header::after{display:block!important;height:8px;background:repeating-linear-gradient(90deg,#C8102E 0 18px,#F2B705 18px 36px,#1F7A4D 36px 54px,#1D4E9E 54px 72px,#F5F0E6 72px 90px,#D9467A 90px 108px)!important;opacity:1}
+body.sd header .lights{color:#F9D976!important}
+body.sd .nav button{background:#9B1C1C!important} body.sd .nav button.today{background:#B7791F!important}
+body.sd .tabs button.on{background:#9B1C1C!important;border-color:#9B1C1C!important}
+body.sd .card{background:#FFFDF8!important;border-color:#EADFCB!important;backdrop-filter:none!important}
+body.sd th{background:#7F1D1D!important} body.sd:not(.att) .stat{background:#FBEDE4!important} body.sd:not(.att) .stat:nth-child(2n){background:#FDF3D6!important}
+body.sd:not(.att) .stat .v{color:#7F1D1D!important} body.sd:not(.att) .stat:nth-child(2n) .v{color:#8A5A00!important}
+body.sd .chip{background:#FBEDE4!important;color:#9B1C1C!important}
+body.sd .foot a{background:#9B1C1C!important}
+body.sd .card h2{color:#3B1F14!important}
+
+  body.ny.sd .snow { display:block !important; }
+  body.sd .wrap { padding-bottom:28px; }
+  body.sd .foot .bye { color:#5A3A2A; font-weight:600; }
+  .snow i.cf { width:var(--w); height:var(--h); top:-20px; text-shadow:none; animation-name:cffall; animation-timing-function:linear; animation-iteration-count:infinite; }
+  .snow i.cf b { display:block; width:100%; height:100%; background:var(--c); border-radius:1px; animation:cfflip var(--fl) ease-in-out infinite alternate; }
+  @keyframes cffall { 0% { transform:translate(0,0); } 25% { transform:translate(var(--dx),27vh); } 50% { transform:translate(calc(var(--dx) * -0.6),55vh); } 75% { transform:translate(var(--dx),82vh); } 100% { transform:translate(calc(var(--dx) * -0.3),112vh); } }
+  @keyframes cfflip { 0% { transform:rotate3d(1,.4,.2,0deg); } 100% { transform:rotate3d(1,.4,.2,540deg); } }
 </style>
 </head>
 <body class="theme-__THEME__">
@@ -319,17 +438,25 @@
   <div class="foot" id="foot"></div>
 </div>
 
+<div class="dawn" aria-hidden="true"><svg viewBox="0 0 1600 300" preserveAspectRatio="xMidYMax slice">
+<g class="sun"><circle cx="960" cy="200" r="150" fill="#FBEAE2"/><circle cx="960" cy="200" r="104" fill="#F4C9B4"/><circle cx="960" cy="200" r="66" fill="#E38A62"/></g>
+<path d="M0 170 C200 120 380 140 560 150 S900 110 1120 140 S1420 140 1600 110 V300 H0Z" fill="#C9D8DF"/>
+<path d="M0 205 C220 175 420 178 640 192 S1000 222 1260 188 S1500 175 1600 182 V300 H0Z" fill="#5E8798"/>
+<g transform="translate(560 178) scale(1)"><ellipse cx="0" cy="0" rx="17" ry="11" fill="#FFFFFD"/><circle cx="-11" cy="-5" r="7" fill="#FFFFFD"/><circle cx="9" cy="-6" r="8" fill="#FFFFFD"/><ellipse cx="19" cy="-3" rx="6" ry="5" fill="#1E2A30"/><path d="M-8 9v9M-2 10v8M6 10v8M11 9v9" stroke="#1E2A30" stroke-width="2.4" stroke-linecap="round"/></g><g transform="translate(610 174) scale(0.82)"><ellipse cx="0" cy="0" rx="17" ry="11" fill="#FFFFFD"/><circle cx="-11" cy="-5" r="7" fill="#FFFFFD"/><circle cx="9" cy="-6" r="8" fill="#FFFFFD"/><ellipse cx="19" cy="-3" rx="6" ry="5" fill="#1E2A30"/><path d="M-8 9v9M-2 10v8M6 10v8M11 9v9" stroke="#1E2A30" stroke-width="2.4" stroke-linecap="round"/></g><g transform="translate(662 172) scale(1.08)"><ellipse cx="0" cy="0" rx="17" ry="11" fill="#FFFFFD"/><circle cx="-11" cy="-5" r="7" fill="#FFFFFD"/><circle cx="9" cy="-6" r="8" fill="#FFFFFD"/><ellipse cx="19" cy="-3" rx="6" ry="5" fill="#1E2A30"/><path d="M-8 9v9M-2 10v8M6 10v8M11 9v9" stroke="#1E2A30" stroke-width="2.4" stroke-linecap="round"/></g><g transform="translate(722 177) scale(0.9)"><ellipse cx="0" cy="0" rx="17" ry="11" fill="#FFFFFD"/><circle cx="-11" cy="-5" r="7" fill="#FFFFFD"/><circle cx="9" cy="-6" r="8" fill="#FFFFFD"/><ellipse cx="19" cy="-3" rx="6" ry="5" fill="#1E2A30"/><path d="M-8 9v9M-2 10v8M6 10v8M11 9v9" stroke="#1E2A30" stroke-width="2.4" stroke-linecap="round"/></g><g transform="translate(1290 170) scale(0.8)"><ellipse cx="0" cy="0" rx="17" ry="11" fill="#FFFFFD"/><circle cx="-11" cy="-5" r="7" fill="#FFFFFD"/><circle cx="9" cy="-6" r="8" fill="#FFFFFD"/><ellipse cx="19" cy="-3" rx="6" ry="5" fill="#1E2A30"/><path d="M-8 9v9M-2 10v8M6 10v8M11 9v9" stroke="#1E2A30" stroke-width="2.4" stroke-linecap="round"/></g>
+<path d="M0 250 C260 225 520 238 780 254 S1240 262 1600 232 V300 H0Z" fill="#164B60"/>
+<path d="M0 284 C300 274 700 284 1000 290 S1400 284 1600 278 V300 H0Z" fill="#0E3443"/>
+</svg></div>
 <script>
   var INIT = __INIT_JSON__;
   var STATE = { date: INIT.date || '', tab: INIT.tab || 'home', data: null };
   var ATT = INIT.mode === 'attend';
   var NY = INIT.season === 'newyear';
   function bodyClass(d) {
-    if (NY) return ATT ? 'att ny ny-bok' : 'ny ny-sun';
+    if (NY) return ATT ? 'att ny uv sd' : 'ny uv sd';
     return ATT ? 'att att-' + ((d && d.attTheme) || INIT.attTheme || 'xmas att-gplaid') : 'theme-' + ((d && d.theme) || INIT.theme || 'plaid');
   }
   document.body.className = bodyClass();
-  document.querySelector('header .lights').textContent = NY ? (ATT ? '🧧 📋 ✅ 🧧' : '🎍 🌅 🧧 🎉 🐑') : (ATT ? '📋 ✏️ ⏰ ✅' : '🎄 ⭐ 🔔 🎁 ❄️');
+  document.querySelector('header .lights').textContent = NY ? (ATT ? '2027 새해, 출결 현황' : '2027 새해, 활동 현황') : (ATT ? '📋 ✏️ ⏰ ✅' : '🎄 ⭐ 🔔 🎁 ❄️');
   function sea(h) { return NY ? String(h).replace(/🎄/g, '🎍').replace(/❄️/g, '🧧').replace(/🎅/g, '🌅') : h; }
   var BYE = NY ? '🌅 새해 복 많이 받으세요 🧧' : '🎄 오늘도 수고하셨습니다 🎄';
   if (ATT) {
@@ -344,6 +471,26 @@
   /* ---------- 눈 내리기 ---------- */
   (function () {
     var box = document.getElementById('snow'), flakes = ['❄', '❅', '❆', '•'];
+    if (NY) { /* 설날 색동 꽃가루 */
+      var cols = ['#C8102E', '#F2B705', '#1F7A4D', '#1D4E9E', '#D9467A', '#E9A23B', '#FFFFFF'];
+      var m = window.innerWidth < 600 ? 70 : 160;
+      for (var j = 0; j < m; j++) {
+        var c = document.createElement('i'); c.className = 'cf';
+        var w = 5 + Math.random() * 6;
+        c.style.setProperty('--w', w.toFixed(1) + 'px');
+        c.style.setProperty('--h', (w * (1.2 + Math.random() * 0.9)).toFixed(1) + 'px');
+        c.style.setProperty('--c', cols[j % cols.length]);
+        c.style.setProperty('--dx', (Math.random() * 140 - 70).toFixed(0) + 'px');
+        c.style.setProperty('--fl', (0.8 + Math.random() * 1.6).toFixed(2) + 's');
+        c.style.left = Math.random() * 100 + 'vw';
+        c.style.opacity = (0.75 + Math.random() * 0.25).toFixed(2);
+        c.style.animationDuration = (6 + Math.random() * 8) + 's';
+        c.style.animationDelay = (-Math.random() * 14) + 's';
+        c.appendChild(document.createElement('b'));
+        box.appendChild(c);
+      }
+      return;
+    }
     var n = window.innerWidth < 600 ? 28 : 70;
     for (var i = 0; i < n; i++) {
       var f = document.createElement('i');
