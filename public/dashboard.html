@@ -473,7 +473,7 @@ body.sd .card h2{color:#3B1F14!important}
     var box = document.getElementById('snow'), flakes = ['❄', '❅', '❆', '•'];
     if (NY) { /* 설날 색동 꽃가루 */
       var cols = ['#C8102E', '#F2B705', '#1F7A4D', '#1D4E9E', '#D9467A', '#E9A23B', '#FFFFFF'];
-      var m = window.innerWidth < 600 ? 40 : 90;
+      var m = window.innerWidth < 600 ? 16 : 36;
       for (var j = 0; j < m; j++) {
         var c = document.createElement('i'); c.className = 'cf';
         var w = 5 + Math.random() * 6;
@@ -483,9 +483,9 @@ body.sd .card h2{color:#3B1F14!important}
         c.style.setProperty('--dx', (Math.random() * 140 - 70).toFixed(0) + 'px');
         c.style.setProperty('--fl', (0.8 + Math.random() * 1.6).toFixed(2) + 's');
         c.style.left = Math.random() * 100 + 'vw';
-        c.style.opacity = (0.75 + Math.random() * 0.25).toFixed(2);
-        c.style.animationDuration = (6 + Math.random() * 8) + 's';
-        c.style.animationDelay = (-Math.random() * 14) + 's';
+        c.style.opacity = (0.45 + Math.random() * 0.3).toFixed(2);
+        c.style.animationDuration = (10 + Math.random() * 10) + 's';
+        c.style.animationDelay = (-Math.random() * 20) + 's';
         c.appendChild(document.createElement('b'));
         box.appendChild(c);
       }

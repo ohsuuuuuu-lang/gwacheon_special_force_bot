@@ -270,7 +270,7 @@
     var h = document.querySelector('h1'); if (h) { var t = document.createElement('div'); t.className = 'sdtag'; t.textContent = '2027 새해 복 많이 받으세요'; h.parentNode.insertBefore(t, h); }
     var box = document.createElement('div'); box.className = 'cfbox'; box.setAttribute('aria-hidden', 'true');
     var cols = ['#C8102E', '#F2B705', '#1F7A4D', '#1D4E9E', '#D9467A', '#E9A23B', '#FFFFFF'];
-    var m = window.innerWidth < 600 ? 25 : 50;
+    var m = window.innerWidth < 600 ? 10 : 20;
     for (var j = 0; j < m; j++) {
       var c = document.createElement('i'), w = 5 + Math.random() * 6;
       c.style.setProperty('--w', w.toFixed(1) + 'px');
@@ -279,9 +279,9 @@
       c.style.setProperty('--dx', (Math.random() * 140 - 70).toFixed(0) + 'px');
       c.style.setProperty('--fl', (0.8 + Math.random() * 1.6).toFixed(2) + 's');
       c.style.left = Math.random() * 100 + 'vw';
-      c.style.opacity = (0.75 + Math.random() * 0.25).toFixed(2);
-      c.style.animationDuration = (6 + Math.random() * 8) + 's';
-      c.style.animationDelay = (-Math.random() * 14) + 's';
+      c.style.opacity = (0.45 + Math.random() * 0.3).toFixed(2);
+      c.style.animationDuration = (10 + Math.random() * 10) + 's';
+      c.style.animationDelay = (-Math.random() * 20) + 's';
       c.appendChild(document.createElement('b')); box.appendChild(c);
     }
     b.appendChild(box);
