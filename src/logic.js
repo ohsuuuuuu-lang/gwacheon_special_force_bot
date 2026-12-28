@@ -414,8 +414,18 @@ function computeMonth_(ctx, date, calendar, period) {
     from: from, to: to, range: per.range || '', ongoing: !!per.ongoing,
     stages: stages,
     groupRows: groupRows.filter(g => g.name !== LEADER_GROUP && (g.name !== '미분류' || g.total > 0)),
-    personRows: Object.keys(people).map(k => people[k])
-      .sort((a, b) => b.total - a.total || ctx.groups.indexOf(a.group) - ctx.groups.indexOf(b.group) || sortKo_(a, b)),
+    personRows: Object.keys(people).map(k => people[k]).sort(goalPersonOrder_(ctx, stages)),
+  };
+}
+
+/** 월목표 개인 순서: 센터등록 많은 순 → 수신서작성 → 신카접수 → 대장·1조·2조… → 이름 */
+function goalPersonOrder_(ctx, stages) {
+  const pick = re => stages.filter(st => re.test(st))[0];
+  const keys = [pick(/센터/), pick(/수신/), pick(/신카/)].filter(Boolean);
+  const gi = g => g === LEADER_GROUP ? -1 : (ctx.groups.indexOf(g) < 0 ? 99 : ctx.groups.indexOf(g));
+  return (a, b) => {
+    for (const k of keys) { const d = (b.counts[k] || 0) - (a.counts[k] || 0); if (d) return d; }
+    return gi(a.group) - gi(b.group) || sortKo_(a, b);
   };
 }
 
