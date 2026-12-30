@@ -558,6 +558,14 @@ app.listen(PORT, () => {
         console.log('🗓️ 새 인원 시작일(12/30) 기록: ' + (xs.join(', ') || '없음'));
       }
     } catch (e) { console.log('🗓️ 새 인원 시작일 기록 실패', e.message); }
+    try {
+      const d3 = await sheets.loadAll({ fresh: true });
+      if (!d3.sent.has('member_since_ahn_1216')) {
+        const xs = await sheets.setMemberSince(['안도은'], '2026-12-16');
+        await sheets.markSent('member_since_ahn_1216', new Date().toISOString());
+        console.log('🗓️ 안도은 시작일(12/16) 기록: ' + (xs.join(', ') || '없음'));
+      }
+    } catch (e) { console.log('🗓️ 안도은 시작일 기록 실패', e.message); }
     try { await regroup1210(); } catch (e) { console.log('👥 조 재편성 실패', e.message); }
     try {
       const d = await sheets.loadAll({ fresh: true });
