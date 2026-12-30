@@ -86,7 +86,7 @@ async function loadAll({ fresh = false } = {}) {
     spreadsheetId: SHEET_ID,
     ranges: [
       q(SHEET.SETTINGS) + '!A:C',
-      q(SHEET.MEMBERS) + '!A:C',
+      q(SHEET.MEMBERS) + '!A:D',
       q(SHEET.STAGES) + '!A:C',
       q(SHEET.HOLIDAYS) + '!A:A',
       q(SHEET.REPORTS) + '!A:N',
@@ -102,7 +102,7 @@ async function loadAll({ fresh = false } = {}) {
 
   const members = memV
     .filter(r => str(r[0]) && str(r[2]).toUpperCase() !== 'FALSE')
-    .map(r => ({ name: str(r[0]), group: str(r[1]) || '미분류' }));
+    .map(r => ({ name: str(r[0]), group: str(r[1]) || '미분류', since: normDate_(r[3]) || '' }));
 
   const stages = stV.filter(r => str(r[0])).map(r => {
     const score = Number(r[1]) || 0;
@@ -333,4 +333,20 @@ async function cancelDuplicateReports(targets, mark) {
   return { done, skipped };
 }
 
-module.exports = { cancelDuplicateReports, cancelReportsWhere, setSetting, updateMembers, renameProspect, repairShiftedRows, SHEET, rawReportTail, loadAll, appendReport, appendAttendance, cancelReport, markSent, invalidate };
+/** 명단 D열(시작일)에 날짜 기록. 시작일 이전 날은 미제출·연속 미달성으로 세지 않는다. 이미 값이 있으면 그대로 둔다. */
+async function setMemberSince(names, date) {
+  const sheets = await client();
+  const res = await sheets.spreadsheets.values.get({ spreadsheetId: SHEET_ID, range: q(SHEET.MEMBERS) + '!A:D' });
+  const rows = res.data.values || [];
+  const data = [], out = [];
+  if (!str((rows[0] || [])[3])) data.push({ range: q(SHEET.MEMBERS) + '!D1', values: [['시작일']] });
+  for (let i = 1; i < rows.length; i++) {
+    const name = str(rows[i][0]);
+    if (names.indexOf(name) >= 0 && !str(rows[i][3])) { data.push({ range: q(SHEET.MEMBERS) + '!D' + (i + 1), values: [[date]] }); out.push(name); }
+  }
+  if (data.length) await sheets.spreadsheets.values.batchUpdate({ spreadsheetId: SHEET_ID, requestBody: { valueInputOption: 'RAW', data } });
+  cache = null;
+  return out;
+}
+
+module.exports = { setMemberSince, cancelDuplicateReports, cancelReportsWhere, setSetting, updateMembers, renameProspect, repairShiftedRows, SHEET, rawReportTail, loadAll, appendReport, appendAttendance, cancelReport, markSent, invalidate };

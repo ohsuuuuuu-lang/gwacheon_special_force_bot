@@ -140,10 +140,10 @@ function msgWeekly_(ctx, date) {
       ctx.dailyStages.map(st => st + ' ' + (p.counts[st] || 0)).join(', ') + ')'));
   });
 
-  const missing = people.filter(p => p.submitDays < w.closedDays);
+  const missing = people.filter(p => p.submitDays < (p.days != null ? p.days : w.closedDays));
   if (missing.length) {
     lines.push('', '❌ <b>미제출일 있음</b>');
-    lines.push(byGroupLines_(ctx, missing, p => p.name + '(' + (w.closedDays - p.submitDays) + '일)'));
+    lines.push(byGroupLines_(ctx, missing, p => p.name + '(' + ((p.days != null ? p.days : w.closedDays) - p.submitDays) + '일)'));
   }
   const mo = computeMonth_(ctx, date);
   if (mo.stages.length) {
@@ -207,8 +207,10 @@ function buildCtx_(data) {
   const members = data.members.slice().sort((x, y) => groups.indexOf(x.group) - groups.indexOf(y.group) || x.name.localeCompare(y.name, 'ko'));
 
   const empty = new Map();
+  const since = new Map(members.map(m => [m.name, m.since || '']));
   return {
     settings: s,
+    sinceOf: name => since.get(name) || '',
     target: targetOn((data.now && data.now.date) || todayStr_()),
     targetOn: targetOn,
     deadline: normHM_(s.DEADLINE) || '23:00',
@@ -241,7 +243,8 @@ function isClosed_(ctx, date) {
 function streak_(ctx, name, date) {
   let d = isClosed_(ctx, date) ? date : addDays_(date, -1);
   let n = 0;
-  for (let i = 0; i < 500 && d >= ctx.startDate; i++) {
+  const since = (ctx.sinceOf && ctx.sinceOf(name)) || '';
+  for (let i = 0; i < 500 && d >= ctx.startDate && d >= since; i++) {
     if (isWorkday_(d, ctx.holidays)) {
       const x = ctx.day(d).get(name);
       if (x && x.score >= ctx.targetOn(d)) break;
@@ -459,12 +462,14 @@ function aggregate_(ctx, reports, dates) {
   const personRows = Object.keys(personAgg).map(name => {
     const p = personAgg[name];
     let submitDays = 0, achieveDays = 0;
-    dates.forEach(d => {
+    const since = (ctx.sinceOf && ctx.sinceOf(name)) || '';
+    const myDates = since ? dates.filter(d => d >= since) : dates; // 시작일 이전 날은 세지 않음
+    myDates.forEach(d => {
       const x = ctx.day(d).get(name);
       if (x) submitDays++;
       if (x && x.score >= ctx.targetOn(d)) achieveDays++;
     });
-    return Object.assign({ name: name, submitDays: submitDays, achieveDays: achieveDays }, p);
+    return Object.assign({ name: name, submitDays: submitDays, achieveDays: achieveDays, days: myDates.length }, p);
   });
   personRows.sort((a, b) => {
     const ga = ctx.groups.indexOf(a.group), gb = ctx.groups.indexOf(b.group);

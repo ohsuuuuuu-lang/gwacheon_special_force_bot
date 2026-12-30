@@ -736,7 +736,7 @@ body.sd .card h2{color:#3B1F14!important}
     var w = d.week;
     var range = w.days[0].label + ' ~ ' + w.days[w.days.length - 1].label;
     var out = aggTables(w, '주간현황', range, ['제출일', '달성일'], function (p) {
-      return '<td>' + p.submitDays + '/' + w.closedDays + '</td><td>' + p.achieveDays + '</td>';
+      return '<td>' + p.submitDays + '/' + (p.days != null ? p.days : w.closedDays) + '</td><td>' + p.achieveDays + '</td>';
     });
     var heads = ['활동자', '조'].concat(w.days.map(function (x) { return x.label; }));
     var prev = null;
@@ -756,7 +756,7 @@ body.sd .card h2{color:#3B1F14!important}
 
   function renderCum(d) {
     var c = d.cum;
-    var rate = function (p) { return c.closedDays ? Math.round(p.submitDays / c.closedDays * 100) + '%' : '-'; };
+    var rate = function (p) { var n = p.days != null ? p.days : c.closedDays; return n ? Math.round(p.submitDays / n * 100) + '%' : '-'; };
     return renderMonthResult(d.monthPrev) + '<div class="notice">🎁 집계 기간: ' + c.from + ' ~ ' + c.to + ' (보고일 ' + c.closedDays + '일)</div>' +
       aggTables(c, '누적현황', '', ['제출일', '제출률', '달성일'], function (p) {
         return '<td>' + p.submitDays + '</td><td>' + rate(p) + '</td><td>' + p.achieveDays + '</td>';

@@ -550,6 +550,14 @@ app.listen(PORT, () => {
         console.log('🧹 최서인 센터등록 취소: ' + (xs.map(x => x.name + ' ' + x.date + ' (' + x.row + '행)').join(', ') || '없음'));
       }
     } catch (e) { console.log('🧹 최서인 센터등록 취소 실패', e.message); }
+    try {
+      const d2 = await sheets.loadAll({ fresh: true });
+      if (!d2.sent.has('member_since_1230')) {
+        const xs = await sheets.setMemberSince(['김계영', '김세아', '서인애', '이진주', '조아란'], '2026-12-30');
+        await sheets.markSent('member_since_1230', new Date().toISOString());
+        console.log('🗓️ 새 인원 시작일(12/30) 기록: ' + (xs.join(', ') || '없음'));
+      }
+    } catch (e) { console.log('🗓️ 새 인원 시작일 기록 실패', e.message); }
     try { await regroup1210(); } catch (e) { console.log('👥 조 재편성 실패', e.message); }
     try {
       const d = await sheets.loadAll({ fresh: true });
